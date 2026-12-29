@@ -1,7 +1,9 @@
-import type { Corte, CorteCerrado, Ticket, Usuario, Venta } from './caja';
+import type { Corte, CorteCerrado, Ticket, Venta } from './caja';
 import type { Compra, DatosAjuste, DatosCompra, DatosProveedor, Movimiento, Proveedor } from './compras';
+import type { ConfigTicket, PedidoTicket } from './impresion';
 import type { DatosProducto, Producto } from './producto';
 import type { Reporte } from './reportes';
+import type { DatosDueno, DatosUsuario, EstadoAcceso, Sesion, Usuario } from './usuario';
 
 // Contrato entre la interfaz y el proceso principal.
 // La interfaz solo puede pedir lo que aparece aquí.
@@ -13,6 +15,13 @@ export type EstadoRespaldo = {
 };
 
 export type Api = {
+  acceso: {
+    estado: () => Promise<EstadoAcceso>;
+    /** Solo funciona mientras no haya un dueño con PIN */
+    crearDueno: (datos: DatosDueno) => Promise<Sesion>;
+    entrar: (datos: { usuarioId: number; pin: string }) => Promise<Sesion>;
+    salir: () => Promise<void>;
+  };
   productos: {
     listar: () => Promise<Producto[]>;
     buscar: (codigo: string) => Promise<{ producto: Producto; presentacionId: number } | null>;
@@ -24,19 +33,23 @@ export type Api = {
   };
   usuarios: {
     listar: () => Promise<Usuario[]>;
-    crear: (nombre: string) => Promise<Usuario>;
+    guardar: (datos: DatosUsuario) => Promise<Usuario>;
   };
   caja: {
     /** El turno abierto, o null si hay que abrir uno */
     turno: () => Promise<Corte | null>;
-    abrir: (datos: { usuarioId: number; fondo: number }) => Promise<Corte>;
+    abrir: (fondo: number) => Promise<Corte>;
     cerrar: (contado: number) => Promise<CorteCerrado>;
   };
   ventas: {
     cobrar: (ticket: Ticket) => Promise<{ repetida: boolean; total: number }>;
     recientes: () => Promise<Venta[]>;
-    /** true si se canceló; false si la persona se arrepintió */
-    cancelar: (id: string) => Promise<boolean>;
+    cancelar: (datos: { id: string; pinDueno: string }) => Promise<void>;
+  };
+  impresion: {
+    config: () => Promise<{ actual: ConfigTicket | null; impresoras: string[] }>;
+    guardar: (datos: ConfigTicket) => Promise<void>;
+    ticket: (datos: PedidoTicket) => Promise<void>;
   };
   proveedores: {
     listar: () => Promise<Proveedor[]>;

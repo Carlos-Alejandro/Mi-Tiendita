@@ -8,6 +8,12 @@ async function pedir<T>(canal: string, ...args: unknown[]): Promise<T> {
 }
 
 const api: Api = {
+  acceso: {
+    estado: () => pedir('acceso:estado'),
+    crearDueno: (datos) => pedir('acceso:crearDueno', datos),
+    entrar: (datos) => pedir('acceso:entrar', datos),
+    salir: () => pedir('acceso:salir'),
+  },
   productos: {
     listar: () => pedir('productos:listar'),
     buscar: (codigo) => pedir('productos:buscar', codigo),
@@ -18,17 +24,22 @@ const api: Api = {
   },
   usuarios: {
     listar: () => pedir('usuarios:listar'),
-    crear: (nombre) => pedir('usuarios:crear', nombre),
+    guardar: (datos) => pedir('usuarios:guardar', datos),
   },
   caja: {
     turno: () => pedir('caja:turno'),
-    abrir: (datos) => pedir('caja:abrir', datos),
+    abrir: (fondo) => pedir('caja:abrir', fondo),
     cerrar: (contado) => pedir('caja:cerrar', contado),
   },
   ventas: {
     cobrar: (ticket) => pedir('ventas:cobrar', ticket),
     recientes: () => pedir('ventas:recientes'),
-    cancelar: (id) => pedir('ventas:cancelar', id),
+    cancelar: (datos) => pedir('ventas:cancelar', datos),
+  },
+  impresion: {
+    config: () => pedir('impresion:config'),
+    guardar: (datos) => pedir('impresion:guardar', datos),
+    ticket: (datos) => pedir('impresion:ticket', datos),
   },
   proveedores: {
     listar: () => pedir('proveedores:listar'),

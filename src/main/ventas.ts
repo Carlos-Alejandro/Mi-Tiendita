@@ -70,13 +70,14 @@ export function cancelar(db: Base, id: string) {
 type Fila = Omit<Venta, 'cancelada' | 'articulos'> & { estado: string };
 
 const CONSULTA = `
-  select v.id, v.total, v.metodo_pago as metodoPago, v.estado, v.creada_en as creadaEn, u.nombre as cajero
+  select v.id, v.total, v.metodo_pago as metodoPago, v.estado, v.creada_en as creadaEn,
+         v.usuario_id as usuarioId, u.nombre as cajero
   from ventas v join usuarios u on u.id = v.usuario_id`;
 
 function completar(db: Base, { estado, ...fila }: Fila): Venta {
   const articulos = db
     .prepare(
-      `select p.nombre, pr.nombre as presentacion, vi.cantidad
+      `select p.nombre, pr.nombre as presentacion, vi.cantidad, vi.importe
        from venta_items vi
        join productos p on p.id = vi.producto_id
        join presentaciones pr on pr.id = vi.presentacion_id
@@ -92,7 +93,13 @@ export function obtener(db: Base, id: string): Venta {
   return completar(db, fila);
 }
 
-export function recientes(db: Base): Venta[] {
-  const filas = db.prepare(`${CONSULTA} order by v.creada_en desc, v.rowid desc limit 100`).all() as Fila[];
+/** Con `usuarioId`, solo las que cobró esa persona. */
+export function recientes(db: Base, usuarioId?: number): Venta[] {
+  const filas = db
+    .prepare(
+      `${CONSULTA} where :usuario is null or v.usuario_id = :usuario
+       order by v.creada_en desc, v.rowid desc limit 100`,
+    )
+    .all({ usuario: usuarioId ?? null }) as Fila[];
   return filas.map((f) => completar(db, f));
 }

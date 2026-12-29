@@ -1,22 +1,10 @@
 import { z } from 'zod';
-import type { Corte, CorteCerrado, Metodo, Usuario } from '../compartido/caja.ts';
+import type { Corte, CorteCerrado, Metodo } from '../compartido/caja.ts';
+import type { Sesion } from '../compartido/usuario.ts';
 import type { Base } from './base.ts';
 
 const Centavos = z.number('Escribe una cantidad en pesos').int().nonnegative('La cantidad no puede ser negativa');
 const Apertura = z.object({ usuarioId: z.number('Elige quién cobra').int(), fondo: Centavos });
-
-export function listarUsuarios(db: Base): Usuario[] {
-  return db.prepare('select id, nombre from usuarios where activo = 1 order by nombre collate nocase').all() as Usuario[];
-}
-
-export function crearUsuario(db: Base, entrada: unknown): Usuario {
-  const nombre = z.string().trim().min(1, 'Escribe el nombre de quien cobra').max(60).parse(entrada);
-  if (listarUsuarios(db).some((u) => u.nombre.toLowerCase() === nombre.toLowerCase())) {
-    throw new Error(`Ya existe "${nombre}"`);
-  }
-  const { lastInsertRowid } = db.prepare('insert into usuarios (nombre) values (?)').run(nombre);
-  return { id: Number(lastInsertRowid), nombre };
-}
 
 /** El turno abierto con quien lo abrió; las ventas se guardan a su nombre. */
 export function turnoDe(db: Base): { id: number; usuarioId: number } {
@@ -25,10 +13,15 @@ export function turnoDe(db: Base): { id: number; usuarioId: number } {
   return t as { id: number; usuarioId: number };
 }
 
+/** El dinero del cajón responde a una sola persona: nadie más cobra en su turno. */
+export function exigirTurnoPropio(db: Base, quien: Sesion) {
+  if (turnoDe(db).usuarioId !== quien.id) throw new Error(`El turno abierto es de ${turnoAbierto(db)!.cajero}`);
+}
+
 export function turnoAbierto(db: Base): Corte | null {
   const c = db
     .prepare(
-      `select c.id, u.nombre as cajero, c.abierto_en as abiertoEn, c.fondo
+      `select c.id, c.usuario_id as usuarioId, u.nombre as cajero, c.abierto_en as abiertoEn, c.fondo
        from cortes c join usuarios u on u.id = c.usuario_id where c.cerrado_en is null`,
     )
     .get() as Omit<Corte, 'ventas' | 'esperado'> | undefined;

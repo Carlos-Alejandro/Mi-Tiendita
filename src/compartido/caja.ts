@@ -23,10 +23,9 @@ export type Ticket = z.infer<typeof Ticket>;
 /** Mismo cálculo en la pantalla y al cobrar, para que los totales coincidan */
 export const importe = (precioVenta: number, cantidad: number) => Math.round(precioVenta * cantidad);
 
-export type Usuario = { id: number; nombre: string };
-
 export type Corte = {
   id: number;
+  usuarioId: number;
   cajero: string;
   abiertoEn: string;
   fondo: number;
@@ -44,6 +43,7 @@ export type Venta = {
   metodoPago: Metodo;
   cancelada: boolean;
   creadaEn: string;
+  usuarioId: number;
   cajero: string;
-  articulos: { nombre: string; presentacion: string; cantidad: number }[];
+  articulos: { nombre: string; presentacion: string; cantidad: number; importe: number }[];
 };

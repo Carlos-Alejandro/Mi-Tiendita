@@ -4,7 +4,7 @@ import { aCentavos, formatoPesos } from '../../compartido/dinero';
 import { CampoEscaner } from './CampoEscaner';
 import { CampoNumero } from './CampoNumero';
 import { agregarACompra, compraVacia, type CompraAbierta, type RenglonCompra } from './compra';
-import { fechaLocal } from './fecha';
+import { fechaLocal } from '../../compartido/fecha';
 import { FormularioProducto } from './FormularioProducto';
 import { FormularioProveedor } from './FormularioProveedor';
 

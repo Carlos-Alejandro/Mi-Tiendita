@@ -2,15 +2,19 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Respuesta } from '../compartido/api.ts';
-import { formatoPesos } from '../compartido/dinero.ts';
+import { PedidoTicket } from '../compartido/impresion.ts';
+import type { Producto } from '../compartido/producto.ts';
+import { Pin, type Sesion } from '../compartido/usuario.ts';
 import { abrirBase } from './base.ts';
 import * as caja from './caja.ts';
 import * as compras from './compras.ts';
+import * as impresion from './impresion.ts';
 import * as inventario from './inventario.ts';
 import * as productos from './productos.ts';
 import * as reportes from './reportes.ts';
 import { crearServicioRespaldo } from './servicioRespaldo.ts';
 import { sugerir } from './sugerencias.ts';
+import * as usuarios from './usuarios.ts';
 import * as ventas from './ventas.ts';
 
 const UNA_HORA = 60 * 60 * 1000;
@@ -37,10 +41,17 @@ function crearVentana() {
   return ventana;
 }
 
+/** Quién puede pedir algo: cualquiera antes de entrar, quien ya entró, o solo el dueño */
+type Permiso = 'libre' | 'sesion' | 'dueno';
+let quien: () => Sesion;
+
 /** Registra una función para la interfaz y convierte sus errores en un mensaje legible. */
-function atender(canal: string, fn: (...args: unknown[]) => unknown) {
+function atender(canal: string, permiso: Permiso, fn: (...args: unknown[]) => unknown) {
   ipcMain.handle(canal, async (_evento, ...args: unknown[]): Promise<Respuesta> => {
     try {
+      if (permiso !== 'libre' && quien().rol !== 'dueno' && permiso === 'dueno') {
+        throw new Error('Solo el dueño puede hacer esto');
+      }
       return { ok: true, valor: await fn(...args) };
     } catch (error) {
       if (error instanceof z.ZodError) return { ok: false, mensaje: error.issues[0]?.message ?? 'Datos inválidos' };
@@ -57,49 +68,78 @@ async function iniciar() {
   let base = abrirBase(rutaBase);
   app.on('will-quit', () => base.close());
 
+  // Solo se guarda quién es: su rol se consulta en cada petición, por si cambió
+  let sesionId: number | null = null;
+  const sesion = () => (sesionId === null ? null : usuarios.sesionDe(base, sesionId));
+  quien = () => {
+    const s = sesion();
+    if (!s) throw new Error('Entra con tu PIN');
+    return s;
+  };
+  const iniciarSesion = (s: Sesion) => {
+    sesionId = s.id;
+    return s;
+  };
+  /** Un cajero no debe recibir el costo, aunque la pantalla no lo muestre */
+  const visible = (p: Producto): Producto => (quien().rol === 'dueno' ? p : { ...p, costo: 0 });
+
+  atender('acceso:estado', 'libre', () => ({ sesion: sesion(), ...usuarios.estado(base) }));
+  atender('acceso:crearDueno', 'libre', (d) => iniciarSesion(usuarios.crearDueno(base, d)));
+  atender('acceso:entrar', 'libre', (d) => iniciarSesion(usuarios.entrar(base, d)));
+  atender('acceso:salir', 'libre', () => void (sesionId = null));
+
   const Codigo = z.string().max(100);
-  atender('productos:listar', () => productos.listar(base));
-  atender('productos:buscar', (c) => productos.buscar(base, Codigo.parse(c)));
-  atender('productos:sugerir', (c) => sugerir(Codigo.parse(c)));
-  atender('productos:guardar', (d) => productos.guardar(base, d));
-  atender('productos:codigoInterno', (usados) => productos.codigoInterno(base, z.array(Codigo).parse(usados)));
-  atender('productos:porNombre', (t) => productos.porNombre(base, z.string().max(200).parse(t)));
+  atender('productos:listar', 'dueno', () => productos.listar(base));
+  atender('productos:buscar', 'sesion', (c) => {
+    const h = productos.buscar(base, Codigo.parse(c));
+    return h && { ...h, producto: visible(h.producto) };
+  });
+  atender('productos:sugerir', 'dueno', (c) => sugerir(Codigo.parse(c)));
+  atender('productos:guardar', 'dueno', (d) => productos.guardar(base, d));
+  atender('productos:codigoInterno', 'dueno', (usados) => productos.codigoInterno(base, z.array(Codigo).parse(usados)));
+  atender('productos:porNombre', 'sesion', (t) => productos.porNombre(base, z.string().max(200).parse(t)).map(visible));
 
-  atender('usuarios:listar', () => caja.listarUsuarios(base));
-  atender('usuarios:crear', (n) => caja.crearUsuario(base, n));
-  atender('caja:turno', () => caja.turnoAbierto(base));
-  atender('caja:abrir', (d) => caja.abrirTurno(base, d));
-  atender('caja:cerrar', (c) => caja.cerrarTurno(base, c));
-
-  atender('ventas:cobrar', (t) => ventas.cobrar(base, t));
-  atender('ventas:recientes', () => ventas.recientes(base));
-  atender('ventas:cancelar', async (dato) => {
-    const venta = ventas.obtener(base, z.string().parse(dato));
-    const { response } = await dialog.showMessageBox(ventana, {
-      type: 'warning',
-      message: `¿Cancelar la venta de ${formatoPesos(venta.total)}?`,
-      detail:
-        (venta.metodoPago === 'efectivo'
-          ? 'Devuelve ese efectivo de la caja.'
-          : 'Haz también la devolución en la terminal o en el banco: la app no la hace.') +
-        ' Los productos regresan al stock.',
-      buttons: ['No cancelar', 'Cancelar venta'],
-      defaultId: 0,
-      cancelId: 0,
-      noLink: true,
-    });
-    if (response !== 1) return false;
-    ventas.cancelar(base, venta.id);
-    return true;
+  atender('usuarios:listar', 'dueno', () => usuarios.listar(base));
+  atender('usuarios:guardar', 'dueno', (d) => usuarios.guardar(base, d));
+  atender('caja:turno', 'sesion', () => caja.turnoAbierto(base));
+  atender('caja:abrir', 'sesion', (fondo) => caja.abrirTurno(base, { usuarioId: quien().id, fondo }));
+  atender('caja:cerrar', 'sesion', (c) => {
+    // El dueño puede cerrarlo si la persona se fue sin hacerlo
+    if (quien().rol !== 'dueno') caja.exigirTurnoPropio(base, quien());
+    return caja.cerrarTurno(base, c);
   });
 
-  atender('proveedores:listar', () => compras.listarProveedores(base));
-  atender('proveedores:guardar', (d) => compras.guardarProveedor(base, d));
-  atender('compras:registrar', (d) => compras.registrar(base, d));
-  atender('compras:recientes', () => compras.recientes(base));
-  atender('inventario:ajustar', (d) => inventario.ajustar(base, d));
-  atender('inventario:movimientos', (id) => inventario.movimientos(base, z.number().int().parse(id)));
-  atender('reportes:productos', () => reportes.productos(base));
+  atender('ventas:cobrar', 'sesion', (t) => {
+    caja.exigirTurnoPropio(base, quien());
+    return ventas.cobrar(base, t);
+  });
+  atender('ventas:recientes', 'sesion', () => ventas.recientes(base, quien().rol === 'dueno' ? undefined : quien().id));
+  atender('ventas:cancelar', 'sesion', (d) => {
+    const { id, pinDueno } = z.object({ id: z.string(), pinDueno: Pin }).parse(d);
+    usuarios.exigirPinDeDueno(base, pinDueno);
+    ventas.cancelar(base, id);
+  });
+
+  atender('impresion:config', 'dueno', async () => ({
+    actual: impresion.leerConfig(carpetaDatos),
+    impresoras: await impresion.impresoras(ventana),
+  }));
+  atender('impresion:guardar', 'dueno', (d) => impresion.guardarConfig(carpetaDatos, d));
+  atender('impresion:ticket', 'sesion', async (d) => {
+    const { ventaId, recibido } = PedidoTicket.parse(d);
+    const venta = ventas.obtener(base, ventaId);
+    const yo = quien();
+    if (yo.rol !== 'dueno' && venta.usuarioId !== yo.id) throw new Error('Solo puedes imprimir tus ventas');
+    await impresion.imprimir(ventana, impresion.leerConfig(carpetaDatos), venta, recibido);
+  });
+
+  atender('proveedores:listar', 'dueno', () => compras.listarProveedores(base));
+  atender('proveedores:guardar', 'dueno', (d) => compras.guardarProveedor(base, d));
+  atender('compras:registrar', 'dueno', (d) => compras.registrar(base, d));
+  atender('compras:recientes', 'dueno', () => compras.recientes(base));
+  atender('inventario:ajustar', 'dueno', (d) => inventario.ajustar(base, d));
+  atender('inventario:movimientos', 'dueno', (id) => inventario.movimientos(base, z.number().int().parse(id)));
+  atender('reportes:productos', 'dueno', () => reportes.productos(base));
 
   const respaldo = crearServicioRespaldo({
     carpetaDatos,
@@ -108,10 +148,15 @@ async function iniciar() {
     cambiarBase: (b) => (base = b),
     ventana: () => ventana,
   });
-  atender('respaldo:estado', respaldo.estado);
-  atender('respaldo:elegirCarpeta', respaldo.elegirCarpeta);
-  atender('respaldo:ahora', respaldo.ahora);
-  atender('respaldo:restaurar', respaldo.restaurar);
+  atender('respaldo:estado', 'dueno', respaldo.estado);
+  atender('respaldo:elegirCarpeta', 'dueno', respaldo.elegirCarpeta);
+  atender('respaldo:ahora', 'dueno', respaldo.ahora);
+  atender('respaldo:restaurar', 'dueno', async () => {
+    const restaurado = await respaldo.restaurar();
+    // Los usuarios y sus PIN también vienen del respaldo: hay que entrar de nuevo
+    if (restaurado) sesionId = null;
+    return restaurado;
+  });
 
   await respaldo.diario();
   // Por si la app se queda abierta de un día para otro

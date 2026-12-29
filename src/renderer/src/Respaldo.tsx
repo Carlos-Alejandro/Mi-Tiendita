@@ -3,7 +3,7 @@ import type { EstadoRespaldo } from '../../compartido/api';
 
 const fecha = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeStyle: 'short' });
 
-export function Respaldo() {
+export function Respaldo({ onRestaurado }: { onRestaurado: () => void }) {
   const [estado, setEstado] = useState<EstadoRespaldo>();
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
@@ -76,7 +76,7 @@ export function Respaldo() {
               disabled={ocupado}
               onClick={() =>
                 void hacer(async () => {
-                  if (await respaldo.restaurar()) setAviso('Respaldo restaurado.');
+                  if (await respaldo.restaurar()) onRestaurado();
                 })
               }
             >

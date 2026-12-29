@@ -110,4 +110,7 @@ alter table ventas add column cancelada_en text;
 create index ventas_corte on ventas (corte_id);
 create index ventas_cancelada_corte on ventas (cancelada_corte_id);
 `,
+  `
+alter table usuarios add column rol text not null default 'cajero' check (rol in ('dueno','cajero'));
+`,
 ];

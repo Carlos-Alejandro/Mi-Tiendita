@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Movimiento } from '../../compartido/compras';
 import type { Producto } from '../../compartido/producto';
-import { fechaLocal } from './fecha';
+import { fechaLocal } from '../../compartido/fecha';
 
 const TIPOS: Record<Movimiento['tipo'], string> = {
   venta: 'Venta',

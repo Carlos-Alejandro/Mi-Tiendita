@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, beforeEach, test } from 'node:test';
 import { abrirBase, type Base } from './base.ts';
-import { abrirTurno, crearUsuario } from './caja.ts';
+import { abrirTurno } from './caja.ts';
+import { guardar as guardarUsuario } from './usuarios.ts';
 import { guardarProveedor } from './compras.ts';
 import { guardar } from './productos.ts';
 import { productos } from './reportes.ts';
@@ -12,7 +13,7 @@ let db: Base;
 beforeEach(() => {
   if (db?.open) db.close();
   db = abrirBase(':memory:');
-  abrirTurno(db, { usuarioId: crearUsuario(db, 'Ana').id, fondo: 0 });
+  abrirTurno(db, { usuarioId: guardarUsuario(db, { nombre: 'Ana', rol: 'dueno', activo: true, pin: '1234' }).id, fondo: 0 });
 });
 after(() => db.close());
 

@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import type { Ticket } from '../compartido/caja.ts';
 import { abrirBase, type Base } from './base.ts';
-import { abrirTurno, cerrarTurno, crearUsuario, turnoAbierto } from './caja.ts';
+import { abrirTurno, cerrarTurno, turnoAbierto } from './caja.ts';
+import { guardar as guardarUsuario } from './usuarios.ts';
 import { MIGRACIONES } from './esquema.ts';
 import { buscar, guardar } from './productos.ts';
 import { cancelar, cobrar, recientes } from './ventas.ts';
@@ -29,7 +30,7 @@ beforeEach(() => {
       { codigo: CAJA, nombre: 'Caja 24', factor: 24, precioVenta: 42000 },
     ],
   });
-  usuarioId = crearUsuario(db, 'Ana').id;
+  usuarioId = guardarUsuario(db, { nombre: 'Ana', rol: 'dueno', activo: true, pin: '1234' }).id;
   abrirTurno(db, { usuarioId, fondo: 50000 });
 });
 after(() => db.close());
@@ -121,11 +122,6 @@ test('sin turno no se cobra, y solo hay un turno a la vez', () => {
   assert.throws(() => db.prepare('insert into cortes (usuario_id, fondo) values (?, 0)').run(usuarioId), /UNIQUE/);
   cerrarTurno(db, 0);
   assert.throws(() => cobrar(db, ticket()), /abre un turno/);
-});
-
-test('no se repiten cajeros', () => {
-  assert.throws(() => crearUsuario(db, ' ana '), /Ya existe/);
-  assert.throws(() => crearUsuario(db, ' '), /Escribe el nombre/);
 });
 
 test('una base de la fase 1 se actualiza sin perder productos', () => {

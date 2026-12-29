@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Corte } from '../../compartido/caja';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
-import { fechaLocal } from './fecha';
+import { fechaLocal } from '../../compartido/fecha';
 
 export function CerrarTurno({ onVolver, onCerrado }: { onVolver: () => void; onCerrado: () => void }) {
   const [turno, setTurno] = useState<Corte | null>(null);

@@ -3,6 +3,7 @@ import { importe, METODOS, type Metodo } from '../../compartido/caja';
 import { normalizar, pareceCodigo } from '../../compartido/codigo';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
 import type { Producto } from '../../compartido/producto';
+import type { Sesion } from '../../compartido/usuario';
 import { CampoEscaner } from './CampoEscaner';
 import { FormularioProducto } from './FormularioProducto';
 import { agregar, ticketVacio, type RenglonTicket, type TicketAbierto } from './ticket';
@@ -10,13 +11,13 @@ import { agregar, ticketVacio, type RenglonTicket, type TicketAbierto } from './
 const NOMBRES: Record<Metodo, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
 
 type Props = {
-  cajero: string;
+  sesion: Sesion;
   ticket: TicketAbierto;
   setTicket: Dispatch<SetStateAction<TicketAbierto>>;
   onCerrarTurno: () => void;
 };
 
-export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
+export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
   const escaner = useRef<HTMLInputElement>(null);
   const [metodo, setMetodo] = useState<Metodo>('efectivo');
   const [recibido, setRecibido] = useState('');
@@ -26,6 +27,9 @@ export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
   // Lo elegido por nombre suele ir por peso: el cursor pasa a su cantidad
   const [porPesar, setPorPesar] = useState<string>();
   const [aviso, setAviso] = useState('');
+  /** La última venta, mientras se ve su aviso */
+  const [cobrada, setCobrada] = useState<{ ventaId: string; recibido?: number }>();
+  const [imprimiendo, setImprimiendo] = useState(false);
   const [error, setError] = useState('');
   const [cobrando, setCobrando] = useState(false);
 
@@ -90,10 +94,11 @@ export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
         }
         if (lista.length) return;
         if (!/\d/.test(codigo)) return setError(`Ningún producto coincide con "${codigo}"`);
+        if (sesion.rol !== 'dueno') return setError(`El código ${codigo} no está registrado; pídele al dueño que lo agregue`);
         return setCodigoNuevo(codigo);
       }
       void buscarNombre('');
-      if (!h.producto.activo) return setError(`"${h.producto.nombre}" está desactivado. Actívalo en Productos para venderlo.`);
+      if (!h.producto.activo) return setError(`"${h.producto.nombre}" está desactivado; el dueño puede activarlo en Productos.`);
       setTicket((t) => agregar(t, h.producto, h.presentacionId));
     } catch (e) {
       setError((e as Error).message);
@@ -125,6 +130,7 @@ export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
         renglones: renglones.map(({ codigo, cantidad }) => ({ codigo, cantidad })),
       });
       setAviso(`Venta de ${formatoPesos(venta.total)} cobrada.` + (cambio ? ` Cambio: ${formatoPesos(cambio)}` : ''));
+      setCobrada({ ventaId: ticket.id, recibido: cambio === null ? undefined : recibidoCentavos! });
       setTicket(ticketVacio());
       setRecibido('');
       setMetodo('efectivo');
@@ -133,6 +139,18 @@ export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
       await actualizarPrecios().catch(() => undefined);
     }
     setCobrando(false);
+    enfocar();
+  }
+
+  async function imprimir() {
+    setError('');
+    setImprimiendo(true);
+    try {
+      await window.api.impresion.ticket(cobrada!);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setImprimiendo(false);
     enfocar();
   }
 
@@ -153,7 +171,7 @@ export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
     <>
       <div className="encabezado">
         <h1>Caja</h1>
-        <span>Cobra {cajero}</span>
+        <span>Cobra {sesion.nombre}</span>
         <button
           onClick={() => {
             if (renglones.length) return setError('Cobra o vacía el ticket antes de cerrar el turno');
@@ -188,9 +206,14 @@ export function Cobro({ cajero, ticket, setTicket, onCerrarTurno }: Props) {
       )}
       {error && <p role="alert">{error}</p>}
       {aviso && (
-        <p role="status" className="resultado">
-          {aviso}
-        </p>
+        <div className="encabezado cobrada">
+          <p role="status" className="resultado">
+            {aviso}
+          </p>
+          <button disabled={imprimiendo} onClick={() => void imprimir()}>
+            Imprimir ticket
+          </button>
+        </div>
       )}
 
       <div className="caja">

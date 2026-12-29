@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Venta } from '../../compartido/caja';
 import { formatoPesos } from '../../compartido/dinero';
-import { fechaLocal } from './fecha';
+import { fechaLocal } from '../../compartido/fecha';
+import { CancelarVenta } from './CancelarVenta';
 
 export function Ventas() {
   const [ventas, setVentas] = useState<Venta[]>();
+  const [cancelando, setCancelando] = useState<Venta>();
+  const [imprimiendo, setImprimiendo] = useState(false);
   const [error, setError] = useState('');
 
   const cargar = useCallback(
@@ -13,13 +16,27 @@ export function Ventas() {
   );
   useEffect(() => void cargar(), [cargar]);
 
-  async function cancelar(id: string) {
+  async function imprimir(ventaId: string) {
     setError('');
+    setImprimiendo(true);
     try {
-      if (await window.api.ventas.cancelar(id)) await cargar();
+      await window.api.impresion.ticket({ ventaId });
     } catch (e) {
       setError((e as Error).message);
     }
+    setImprimiendo(false);
+  }
+
+  if (cancelando) {
+    return (
+      <CancelarVenta
+        venta={cancelando}
+        onCerrar={(cancelada) => {
+          setCancelando(undefined);
+          if (cancelada) void cargar();
+        }}
+      />
+    );
   }
 
   return (
@@ -55,7 +72,18 @@ export function Ventas() {
                 <td>{v.cajero}</td>
                 <td className="metodo">{v.metodoPago}</td>
                 <td className="num">{formatoPesos(v.total)}</td>
-                <td>{v.cancelada ? 'Cancelada' : <button onClick={() => void cancelar(v.id)}>Cancelar</button>}</td>
+                <td>
+                  {v.cancelada ? (
+                    'Cancelada'
+                  ) : (
+                    <div className="opciones">
+                      <button disabled={imprimiendo} onClick={() => void imprimir(v.id)}>
+                        Imprimir
+                      </button>
+                      <button onClick={() => setCancelando(v)}>Cancelar</button>
+                    </div>
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

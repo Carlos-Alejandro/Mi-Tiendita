@@ -1,13 +1,14 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Corte } from '../../compartido/caja';
+import type { Sesion } from '../../compartido/usuario';
 import { AbrirTurno } from './AbrirTurno';
 import { CerrarTurno } from './CerrarTurno';
 import { Cobro } from './Cobro';
 import type { TicketAbierto } from './ticket';
 
-type Props = { ticket: TicketAbierto; setTicket: Dispatch<SetStateAction<TicketAbierto>> };
+type Props = { sesion: Sesion; ticket: TicketAbierto; setTicket: Dispatch<SetStateAction<TicketAbierto>> };
 
-export function Caja({ ticket, setTicket }: Props) {
+export function Caja({ sesion, ticket, setTicket }: Props) {
   const [turno, setTurno] = useState<Corte | null>();
   const [cerrando, setCerrando] = useState(false);
   const [error, setError] = useState('');
@@ -18,7 +19,7 @@ export function Caja({ ticket, setTicket }: Props) {
 
   if (error) return <p role="alert">{error}</p>;
   if (turno === undefined) return null;
-  if (turno === null) return <AbrirTurno onAbierto={setTurno} />;
+  if (turno === null) return <AbrirTurno cajero={sesion.nombre} onAbierto={setTurno} />;
   if (cerrando) {
     return (
       <CerrarTurno
@@ -30,5 +31,19 @@ export function Caja({ ticket, setTicket }: Props) {
       />
     );
   }
-  return <Cobro cajero={turno.cajero} ticket={ticket} setTicket={setTicket} onCerrarTurno={() => setCerrando(true)} />;
+  if (turno.usuarioId !== sesion.id) {
+    return (
+      <>
+        <h1>Caja</h1>
+        <p>
+          {turno.cajero} tiene el turno abierto.{' '}
+          {sesion.rol === 'dueno'
+            ? 'Para cobrar tú, primero hay que cerrarlo.'
+            : `Para cobrar tú, ${turno.cajero} o el dueño deben cerrarlo.`}
+        </p>
+        {sesion.rol === 'dueno' && <button onClick={() => setCerrando(true)}>Cerrar turno de {turno.cajero}</button>}
+      </>
+    );
+  }
+  return <Cobro sesion={sesion} ticket={ticket} setTicket={setTicket} onCerrarTurno={() => setCerrando(true)} />;
 }

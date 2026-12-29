@@ -1,0 +1,20 @@
+appId: com.mitiendita.caja
+productName: Mi Tiendita
+directories:
+  output: dist
+files:
+  - out/**
+  - package.json
+  # better-sqlite3 trae su código fuente y archivos de otros sistemas; la tienda solo usa el de Windows
+  - '!node_modules/better-sqlite3/{deps,src}/**'
+  - '!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl,win32-arm64}*'
+npmRebuild: false
+electronLanguages: [es, es-419, en-US]
+publish: null
+win:
+  target: nsis
+  artifactName: Instalar Mi Tiendita ${version}.${ext}
+nsis:
+  installerLanguages: [es_ES]
+  # Las ventas viven en AppData: desinstalar no debe borrarlas
+  deleteAppDataOnUninstall: false
