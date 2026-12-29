@@ -1,8 +1,26 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Api } from '../compartido/api';
+import type { Api, Respuesta } from '../compartido/api';
+
+async function pedir<T>(canal: string, ...args: unknown[]): Promise<T> {
+  const r = (await ipcRenderer.invoke(canal, ...args)) as Respuesta;
+  if (!r.ok) throw new Error(r.mensaje);
+  return r.valor as T;
+}
 
 const api: Api = {
-  base: { estado: () => ipcRenderer.invoke('base:estado') },
+  productos: {
+    listar: () => pedir('productos:listar'),
+    buscar: (codigo) => pedir('productos:buscar', codigo),
+    sugerir: (codigo) => pedir('productos:sugerir', codigo),
+    guardar: (datos) => pedir('productos:guardar', datos),
+    codigoInterno: () => pedir('productos:codigoInterno'),
+  },
+  respaldo: {
+    estado: () => pedir('respaldo:estado'),
+    elegirCarpeta: () => pedir('respaldo:elegirCarpeta'),
+    respaldarAhora: () => pedir('respaldo:ahora'),
+    restaurar: () => pedir('respaldo:restaurar'),
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);

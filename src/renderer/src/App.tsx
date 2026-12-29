@@ -1,26 +1,26 @@
-import { useEffect, useState } from 'react';
-import type { EstadoBase } from '../../compartido/api';
+import { useState } from 'react';
+import { Productos } from './Productos';
+import { Respaldo } from './Respaldo';
 
-// Prueba de conexión de la fase 0; la fase 1 la reemplaza por la pantalla de productos
+const PANTALLAS = { Productos, Respaldo };
+type Nombre = keyof typeof PANTALLAS;
+
 export function App() {
-  const [estado, setEstado] = useState<EstadoBase>();
-  const [error, setError] = useState<string>();
-
-  useEffect(() => {
-    window.api.base.estado().then(setEstado, (e: unknown) => setError(String(e)));
-  }, []);
-
-  if (error) return <p role="alert">No se pudo leer la base: {error}</p>;
-  if (!estado) return <p>Abriendo la base…</p>;
+  const [actual, setActual] = useState<Nombre>('Productos');
+  const Pantalla = PANTALLAS[actual];
 
   return (
-    <dl>
-      <dt>SQLite</dt>
-      <dd>{estado.versionSqlite}</dd>
-      <dt>Archivo</dt>
-      <dd>{estado.ruta}</dd>
-      <dt>¿La base ya existía al abrir?</dt>
-      <dd>{estado.yaExistia ? 'Sí' : 'No, se acaba de crear'}</dd>
-    </dl>
+    <>
+      <nav aria-label="Pantallas">
+        {(Object.keys(PANTALLAS) as Nombre[]).map((n) => (
+          <button key={n} aria-current={n === actual ? 'page' : undefined} onClick={() => setActual(n)}>
+            {n}
+          </button>
+        ))}
+      </nav>
+      <main>
+        <Pantalla />
+      </main>
+    </>
   );
 }

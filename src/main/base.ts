@@ -1,22 +1,33 @@
 import Database from 'better-sqlite3';
-import type { EstadoBase } from '../compartido/api';
+import { MIGRACIONES } from './esquema.ts';
+
+export type Base = Database.Database;
 
 // Marca que SQLite guarda dentro del archivo para reconocer que es de esta app ("TIEN" en ASCII)
-const ID_APP = 0x5449454e;
+export const ID_APP = 0x5449454e;
 
-export function abrirBase(ruta: string) {
+export function abrirBase(ruta: string): Base {
   const db = new Database(ruta);
-  db.pragma('foreign_keys = ON');
-  db.pragma('journal_mode = WAL');
+  try {
+    db.pragma('foreign_keys = ON');
+    db.pragma('journal_mode = WAL');
+    migrar(db);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
 
-  const yaExistia = db.pragma('application_id', { simple: true }) === ID_APP;
-  if (!yaExistia) db.pragma(`application_id = ${ID_APP}`);
-
-  const estado = (): EstadoBase => ({
-    versionSqlite: db.prepare('select sqlite_version()').pluck().get() as string,
-    ruta,
-    yaExistia,
-  });
-
-  return { estado, cerrar: () => db.close() };
+function migrar(db: Base) {
+  const version = db.pragma('user_version', { simple: true }) as number;
+  if (version > MIGRACIONES.length) {
+    throw new Error('La base es de una versión más nueva de la app. Actualiza la app para abrirla.');
+  }
+  // Todo o nada: si una migración falla, la base queda como estaba
+  db.transaction(() => {
+    for (const sql of MIGRACIONES.slice(version)) db.exec(sql);
+    db.pragma(`application_id = ${ID_APP}`);
+    db.pragma(`user_version = ${MIGRACIONES.length}`);
+  })();
 }
