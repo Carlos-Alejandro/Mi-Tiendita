@@ -1,3 +1,4 @@
+import type { Corte, CorteCerrado, Ticket, Usuario, Venta } from './caja';
 import type { DatosProducto, Producto } from './producto';
 
 // Contrato entre la interfaz y el proceso principal.
@@ -16,6 +17,22 @@ export type Api = {
     sugerir: (codigo: string) => Promise<{ nombre: string; marca: string | null } | null>;
     guardar: (datos: DatosProducto) => Promise<Producto>;
     codigoInterno: () => Promise<string>;
+  };
+  usuarios: {
+    listar: () => Promise<Usuario[]>;
+    crear: (nombre: string) => Promise<Usuario>;
+  };
+  caja: {
+    /** El turno abierto, o null si hay que abrir uno */
+    turno: () => Promise<Corte | null>;
+    abrir: (datos: { usuarioId: number; fondo: number }) => Promise<Corte>;
+    cerrar: (contado: number) => Promise<CorteCerrado>;
+  };
+  ventas: {
+    cobrar: (ticket: Ticket) => Promise<{ repetida: boolean; total: number }>;
+    recientes: () => Promise<Venta[]>;
+    /** true si se canceló; false si la persona se arrepintió */
+    cancelar: (id: string) => Promise<boolean>;
   };
   respaldo: {
     estado: () => Promise<EstadoRespaldo>;

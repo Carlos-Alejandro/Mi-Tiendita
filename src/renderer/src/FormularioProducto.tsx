@@ -7,7 +7,8 @@ type Renglon = { clave: number; id?: number; codigo: string; nombre: string; fac
 type Props = {
   producto?: Producto;
   codigoInicial?: string;
-  onCerrar: (guardado: boolean) => void;
+  /** Recibe el producto guardado, o null si se canceló */
+  onCerrar: (guardado: Producto | null) => void;
 };
 
 const aNumero = (t: string) => (/^\d+(\.\d+)?$/.test(t.trim()) ? Number(t) : NaN);
@@ -76,7 +77,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
 
     setGuardando(true);
     try {
-      await window.api.productos.guardar({
+      const guardado = await window.api.productos.guardar({
         id: producto?.id,
         nombre,
         marca,
@@ -92,7 +93,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
           precioVenta: precios[i]!,
         })),
       });
-      onCerrar(true);
+      onCerrar(guardado);
     } catch (e) {
       setError((e as Error).message);
       setGuardando(false);
@@ -101,7 +102,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
 
   // El lector termina con Enter: aquí solo avanza de campo, para no guardar a medias
   function alPresionar(e: KeyboardEvent<HTMLFormElement>) {
-    if (e.key === 'Escape') return onCerrar(false);
+    if (e.key === 'Escape') return onCerrar(null);
     if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return;
     e.preventDefault();
     const campos = [...e.currentTarget.querySelectorAll<HTMLElement>('input, button[type=submit]')];
@@ -217,7 +218,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
         <button type="submit" className="principal" disabled={guardando}>
           Guardar
         </button>
-        <button type="button" onClick={() => onCerrar(false)}>
+        <button type="button" onClick={() => onCerrar(null)}>
           Cancelar
         </button>
       </div>

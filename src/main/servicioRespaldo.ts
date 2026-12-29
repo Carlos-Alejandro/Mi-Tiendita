@@ -76,6 +76,19 @@ export function crearServicioRespaldo({ carpetaDatos, rutaBase, base, cambiarBas
   async function ahora() {
     const c = carpeta();
     if (!c) throw new Error('Primero elige la carpeta de respaldo');
+    const { ultimo } = estado();
+    const { response } = await dialog.showMessageBox(ventana(), {
+      type: 'question',
+      message: '¿Crear una copia nueva?',
+      detail: ultimo
+        ? `La última es del ${fechaLarga.format(new Date(ultimo.fecha))}. Las copias anteriores no se borran.`
+        : `Será la primera en ${c}`,
+      buttons: ['Cancelar', 'Crear copia'],
+      defaultId: 1,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (response !== 1) return estado();
     await intentar(c);
     return estado();
   }
@@ -121,5 +134,7 @@ export function crearServicioRespaldo({ carpetaDatos, rutaBase, base, cambiarBas
 
   return { estado, diario, elegirCarpeta, ahora, restaurar };
 }
+
+const fechaLarga = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeStyle: 'short' });
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));

@@ -54,7 +54,13 @@ export function Respaldo() {
               <button
                 className="principal"
                 disabled={ocupado}
-                onClick={() => void hacer(async () => setEstado(await respaldo.respaldarAhora()))}
+                onClick={() =>
+                  void hacer(async () => {
+                    const nuevo = await respaldo.respaldarAhora();
+                    if (!nuevo.error && nuevo.ultimo?.archivo !== estado.ultimo?.archivo) setAviso('Copia creada.');
+                    setEstado(nuevo);
+                  })
+                }
               >
                 Respaldar ahora
               </button>

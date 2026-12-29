@@ -1,25 +1,31 @@
 import { useState } from 'react';
+import { Caja } from './Caja';
 import { Productos } from './Productos';
 import { Respaldo } from './Respaldo';
+import { ticketVacio } from './ticket';
+import { Ventas } from './Ventas';
 
-const PANTALLAS = { Productos, Respaldo };
-type Nombre = keyof typeof PANTALLAS;
+const PANTALLAS = ['Caja', 'Ventas', 'Productos', 'Respaldo'] as const;
 
 export function App() {
-  const [actual, setActual] = useState<Nombre>('Productos');
-  const Pantalla = PANTALLAS[actual];
+  const [actual, setActual] = useState<(typeof PANTALLAS)[number]>('Caja');
+  // Vive aquí para que cambiar de pantalla a media venta no borre el ticket
+  const [ticket, setTicket] = useState(ticketVacio);
 
   return (
     <>
       <nav aria-label="Pantallas">
-        {(Object.keys(PANTALLAS) as Nombre[]).map((n) => (
+        {PANTALLAS.map((n) => (
           <button key={n} aria-current={n === actual ? 'page' : undefined} onClick={() => setActual(n)}>
             {n}
           </button>
         ))}
       </nav>
       <main>
-        <Pantalla />
+        {actual === 'Caja' && <Caja ticket={ticket} setTicket={setTicket} />}
+        {actual === 'Ventas' && <Ventas />}
+        {actual === 'Productos' && <Productos />}
+        {actual === 'Respaldo' && <Respaldo />}
       </main>
     </>
   );

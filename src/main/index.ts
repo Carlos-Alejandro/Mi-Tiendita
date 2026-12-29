@@ -2,10 +2,13 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron';
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { Respuesta } from '../compartido/api.ts';
+import { formatoPesos } from '../compartido/dinero.ts';
 import { abrirBase } from './base.ts';
+import * as caja from './caja.ts';
 import { sugerir } from './openFoodFacts.ts';
 import * as productos from './productos.ts';
 import { crearServicioRespaldo } from './servicioRespaldo.ts';
+import * as ventas from './ventas.ts';
 
 const UNA_HORA = 60 * 60 * 1000;
 
@@ -57,6 +60,34 @@ async function iniciar() {
   atender('productos:sugerir', (c) => sugerir(Codigo.parse(c)));
   atender('productos:guardar', (d) => productos.guardar(base, d));
   atender('productos:codigoInterno', () => productos.codigoInterno(base));
+
+  atender('usuarios:listar', () => caja.listarUsuarios(base));
+  atender('usuarios:crear', (n) => caja.crearUsuario(base, n));
+  atender('caja:turno', () => caja.turnoAbierto(base));
+  atender('caja:abrir', (d) => caja.abrirTurno(base, d));
+  atender('caja:cerrar', (c) => caja.cerrarTurno(base, c));
+
+  atender('ventas:cobrar', (t) => ventas.cobrar(base, t));
+  atender('ventas:recientes', () => ventas.recientes(base));
+  atender('ventas:cancelar', async (dato) => {
+    const venta = ventas.obtener(base, z.string().parse(dato));
+    const { response } = await dialog.showMessageBox(ventana, {
+      type: 'warning',
+      message: `¿Cancelar la venta de ${formatoPesos(venta.total)}?`,
+      detail:
+        (venta.metodoPago === 'efectivo'
+          ? 'Devuelve ese efectivo de la caja.'
+          : 'Haz también la devolución en la terminal o en el banco: la app no la hace.') +
+        ' Los productos regresan al stock.',
+      buttons: ['No cancelar', 'Cancelar venta'],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true,
+    });
+    if (response !== 1) return false;
+    ventas.cancelar(base, venta.id);
+    return true;
+  });
 
   const respaldo = crearServicioRespaldo({
     carpetaDatos,

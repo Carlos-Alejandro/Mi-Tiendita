@@ -67,3 +67,29 @@ dt { color: var(--tenue); }
 dd { margin: 0; overflow-wrap: anywhere; }
 [role='alert'] { color: var(--error); font-weight: 600; }
 p[role='status'] { color: var(--acento-fuerte); font-weight: 600; }
+
+select { font: inherit; color: inherit; width: 100%; min-height: 42px; margin-top: 4px; padding: 8px 12px; background: #fff; border: 1px solid #84938c; border-radius: 6px; }
+select:focus-visible { outline: 3px solid var(--acento); outline-offset: 1px; }
+.angosto { max-width: 460px; }
+.angosto label + label { margin-top: 16px; }
+.oculto { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+
+.encabezado { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.encabezado h1 { margin: 0; }
+.encabezado span { flex: 1; color: var(--tenue); }
+
+.caja { display: grid; grid-template-columns: 1fr 290px; gap: 24px; align-items: start; }
+.caja > :only-child { grid-column: 1 / -1; }
+.cantidad { display: flex; gap: 4px; }
+.cantidad button { width: 42px; padding: 0; flex: none; }
+.cantidad input { width: 72px; text-align: center; }
+.pago { display: grid; gap: 14px; margin-top: 16px; }
+.pago .principal { min-height: 56px; font-size: 1.2rem; }
+.total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 1.1rem; }
+.total strong { font-size: 1.9rem; font-variant-numeric: tabular-nums; }
+.metodos { display: grid; gap: 6px; }
+.metodos button[aria-pressed='true'] { background: var(--suave); border: 2px solid var(--acento); font-weight: 600; }
+.resultado { font-size: 1.25rem; font-weight: 600; }
+:is(p, small).descuadre { color: var(--error); }
+.cuentas dd { text-align: right; font-variant-numeric: tabular-nums; }
+.metodo { text-transform: capitalize; }

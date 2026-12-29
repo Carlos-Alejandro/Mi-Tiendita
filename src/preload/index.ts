@@ -15,6 +15,20 @@ const api: Api = {
     guardar: (datos) => pedir('productos:guardar', datos),
     codigoInterno: () => pedir('productos:codigoInterno'),
   },
+  usuarios: {
+    listar: () => pedir('usuarios:listar'),
+    crear: (nombre) => pedir('usuarios:crear', nombre),
+  },
+  caja: {
+    turno: () => pedir('caja:turno'),
+    abrir: (datos) => pedir('caja:abrir', datos),
+    cerrar: (contado) => pedir('caja:cerrar', contado),
+  },
+  ventas: {
+    cobrar: (ticket) => pedir('ventas:cobrar', ticket),
+    recientes: () => pedir('ventas:recientes'),
+    cancelar: (id) => pedir('ventas:cancelar', id),
+  },
   respaldo: {
     estado: () => pedir('respaldo:estado'),
     elegirCarpeta: () => pedir('respaldo:elegirCarpeta'),

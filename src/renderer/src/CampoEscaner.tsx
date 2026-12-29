@@ -1,14 +1,15 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { normalizar } from '../../compartido/codigo';
 
 /** El lector escribe como teclado y termina con Enter; este campo toma el foco al aparecer. */
-export function CampoEscaner({ onCodigo }: { onCodigo: (codigo: string) => void }) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+export function CampoEscaner({ onCodigo, ref }: { onCodigo: (codigo: string) => void; ref?: Ref<HTMLInputElement> }) {
+  const campo = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => campo.current!, []);
+  useEffect(() => campo.current?.focus(), []);
 
   return (
     <input
-      ref={ref}
+      ref={campo}
       className="escaner"
       autoComplete="off"
       aria-label="Código de barras"

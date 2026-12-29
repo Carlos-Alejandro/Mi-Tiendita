@@ -88,4 +88,26 @@ create index items_producto on venta_items (producto_id);
 create index items_venta on venta_items (venta_id);
 create index movimientos_producto on movimientos (producto_id, creado_en);
 `,
+  `
+create table cortes (
+  id         integer primary key,
+  usuario_id integer not null references usuarios(id),       -- quien cobra en este turno
+  fondo      integer not null check (fondo >= 0),            -- centavos en el cajón al abrir
+  abierto_en text not null default (datetime('now')),
+  cerrado_en text,                                           -- nulo mientras el turno sigue abierto
+  esperado   integer,                                        -- centavos que debía haber al cerrar
+  contado    integer check (contado >= 0)                    -- centavos que se contaron
+);
+
+-- Solo puede haber un turno abierto
+create unique index un_corte_abierto on cortes ((cerrado_en is null)) where cerrado_en is null;
+
+alter table ventas add column corte_id integer references cortes(id);
+-- El dinero de una cancelación sale del turno en que se cancela, que puede no ser el de la venta
+alter table ventas add column cancelada_corte_id integer references cortes(id);
+alter table ventas add column cancelada_en text;
+
+create index ventas_corte on ventas (corte_id);
+create index ventas_cancelada_corte on ventas (cancelada_corte_id);
+`,
 ];

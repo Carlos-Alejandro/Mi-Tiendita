@@ -94,7 +94,10 @@ export function Productos() {
                     {!p.activo && <small>Desactivado</small>}
                   </td>
                   <td>{p.categoria}</td>
-                  <td className="num">{p.stock}</td>
+                  <td className="num">
+                    {Number(p.stock.toFixed(3))}
+                    {p.stock < 0 && <small className="descuadre">Revisa el conteo</small>}
+                  </td>
                   <td className="num">{formatoPesos(p.costo)}</td>
                   <td>
                     {p.presentaciones.map((pr) => (
