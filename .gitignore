@@ -1,0 +1,9 @@
+node_modules/
+out/
+dist/
+*.log
+
+# La base de la tienda y sus respaldos nunca van a Git
+*.db
+*.db-shm
+*.db-wal
