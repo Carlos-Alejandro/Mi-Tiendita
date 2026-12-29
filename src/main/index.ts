@@ -9,6 +9,7 @@ import * as compras from './compras.ts';
 import * as inventario from './inventario.ts';
 import { sugerir } from './openFoodFacts.ts';
 import * as productos from './productos.ts';
+import * as reportes from './reportes.ts';
 import { crearServicioRespaldo } from './servicioRespaldo.ts';
 import * as ventas from './ventas.ts';
 
@@ -97,6 +98,7 @@ async function iniciar() {
   atender('compras:recientes', () => compras.recientes(base));
   atender('inventario:ajustar', (d) => inventario.ajustar(base, d));
   atender('inventario:movimientos', (id) => inventario.movimientos(base, z.number().int().parse(id)));
+  atender('reportes:productos', () => reportes.productos(base));
 
   const respaldo = crearServicioRespaldo({
     carpetaDatos,

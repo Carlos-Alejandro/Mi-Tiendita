@@ -100,3 +100,8 @@ select:focus-visible { outline: 3px solid var(--acento); outline-offset: 1px; }
 .compra td:nth-child(3) { width: 170px; }
 .cierre { display: grid; gap: 10px; width: 320px; margin: 16px 0 0 auto; }
 .separado { margin-top: 16px; }
+
+.resumen { display: flex; gap: 48px; margin: 0; }
+.resumen dd { font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ordenes { display: flex; gap: 6px; }
+.ordenes button[aria-pressed='true'] { background: var(--suave); border-color: var(--acento); font-weight: 600; }

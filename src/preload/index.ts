@@ -41,6 +41,9 @@ const api: Api = {
     ajustar: (datos) => pedir('inventario:ajustar', datos),
     movimientos: (productoId) => pedir('inventario:movimientos', productoId),
   },
+  reportes: {
+    productos: () => pedir('reportes:productos'),
+  },
   respaldo: {
     estado: () => pedir('respaldo:estado'),
     elegirCarpeta: () => pedir('respaldo:elegirCarpeta'),

@@ -1,6 +1,7 @@
 import type { Corte, CorteCerrado, Ticket, Usuario, Venta } from './caja';
 import type { Compra, DatosAjuste, DatosCompra, DatosProveedor, Movimiento, Proveedor } from './compras';
 import type { DatosProducto, Producto } from './producto';
+import type { Reporte } from './reportes';
 
 // Contrato entre la interfaz y el proceso principal.
 // La interfaz solo puede pedir lo que aparece aquí.
@@ -47,6 +48,9 @@ export type Api = {
     /** Devuelve el stock que queda */
     ajustar: (datos: DatosAjuste) => Promise<number>;
     movimientos: (productoId: number) => Promise<Movimiento[]>;
+  };
+  reportes: {
+    productos: () => Promise<Reporte>;
   };
   respaldo: {
     estado: () => Promise<EstadoRespaldo>;
