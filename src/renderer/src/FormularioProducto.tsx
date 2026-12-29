@@ -139,7 +139,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
           <input value={categoria} onChange={(e) => setCategoria(e.target.value)} />
         </label>
         <label>
-          Costo por pieza o kilo ($)
+          Costo por pieza o kilo, con IVA ($)
           <input inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
         </label>
         {producto ? (
@@ -183,7 +183,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
             <input inputMode="decimal" value={r.factor} onChange={(e) => cambiar(r.clave, { factor: e.target.value })} />
           </label>
           <label>
-            Precio de venta ($)
+            Precio de venta, con IVA ($)
             <input inputMode="decimal" value={r.precio} onChange={(e) => cambiar(r.clave, { precio: e.target.value })} />
           </label>
           {r.id === undefined && renglones.length > 1 && (
