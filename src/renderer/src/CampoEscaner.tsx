@@ -1,8 +1,16 @@
 import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { normalizar } from '../../compartido/codigo';
 
+type Props = {
+  onCodigo: (codigo: string) => void;
+  /** Avisa mientras se escribe, para buscar por nombre */
+  onTexto?: (texto: string) => void;
+  indicacion?: string;
+  ref?: Ref<HTMLInputElement>;
+};
+
 /** El lector escribe como teclado y termina con Enter; este campo toma el foco al aparecer. */
-export function CampoEscaner({ onCodigo, ref }: { onCodigo: (codigo: string) => void; ref?: Ref<HTMLInputElement> }) {
+export function CampoEscaner({ onCodigo, onTexto, indicacion = 'Escanea o escribe el código', ref }: Props) {
   const campo = useRef<HTMLInputElement>(null);
   useImperativeHandle(ref, () => campo.current!, []);
   useEffect(() => campo.current?.focus(), []);
@@ -13,7 +21,8 @@ export function CampoEscaner({ onCodigo, ref }: { onCodigo: (codigo: string) => 
       className="escaner"
       autoComplete="off"
       aria-label="Código de barras"
-      placeholder="Escanea o escribe el código"
+      placeholder={indicacion}
+      onChange={(e) => onTexto?.(e.target.value)}
       onKeyDown={(e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();

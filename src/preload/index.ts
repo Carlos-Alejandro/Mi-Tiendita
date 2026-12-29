@@ -13,7 +13,8 @@ const api: Api = {
     buscar: (codigo) => pedir('productos:buscar', codigo),
     sugerir: (codigo) => pedir('productos:sugerir', codigo),
     guardar: (datos) => pedir('productos:guardar', datos),
-    codigoInterno: () => pedir('productos:codigoInterno'),
+    porNombre: (texto) => pedir('productos:porNombre', texto),
+    codigoInterno: (usados) => pedir('productos:codigoInterno', usados),
   },
   usuarios: {
     listar: () => pedir('usuarios:listar'),

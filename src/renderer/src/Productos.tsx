@@ -2,13 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { formatoPesos } from '../../compartido/dinero';
 import { pareceCodigo } from '../../compartido/codigo';
 import type { Producto } from '../../compartido/producto';
+import { sinAcentos } from '../../compartido/texto';
 import { AjusteStock } from './AjusteStock';
 import { CampoEscaner } from './CampoEscaner';
 import { FormularioProducto } from './FormularioProducto';
 
 type Edicion = { producto?: Producto; codigo?: string };
-
-const sinAcentos = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 export function Productos() {
   const [productos, setProductos] = useState<Producto[]>();

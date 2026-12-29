@@ -18,7 +18,9 @@ export type Api = {
     buscar: (codigo: string) => Promise<{ producto: Producto; presentacionId: number } | null>;
     sugerir: (codigo: string) => Promise<{ nombre: string; marca: string | null } | null>;
     guardar: (datos: DatosProducto) => Promise<Producto>;
-    codigoInterno: () => Promise<string>;
+    porNombre: (texto: string) => Promise<Producto[]>;
+    /** `usados`: códigos que ya están en pantalla y aún no se guardan */
+    codigoInterno: (usados: string[]) => Promise<string>;
   };
   usuarios: {
     listar: () => Promise<Usuario[]>;

@@ -69,7 +69,7 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
 
   async function generarCodigo(clave: number) {
     try {
-      cambiar(clave, { codigo: await window.api.productos.codigoInterno() });
+      cambiar(clave, { codigo: await window.api.productos.codigoInterno(renglones.map((r) => r.codigo)) });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -135,9 +135,9 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus />
           {sugerencia && (
             <small role="status">
-              {sugerencia === 'buscando' && 'Buscando el nombre en Open Food Facts…'}
-              {sugerencia === 'hallada' && 'Encontrado en Open Food Facts; revisa que sea correcto.'}
-              {sugerencia === 'nada' && 'No se encontró en Open Food Facts; escríbelo como dice el empaque.'}
+              {sugerencia === 'buscando' && 'Buscando el nombre en internet…'}
+              {sugerencia === 'hallada' && 'Encontrado en internet; revisa que coincida con el empaque.'}
+              {sugerencia === 'nada' && 'No se encontró en internet; escríbelo como dice el empaque.'}
             </small>
           )}
         </label>

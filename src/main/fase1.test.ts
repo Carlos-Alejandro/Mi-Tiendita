@@ -6,7 +6,7 @@ import { after, beforeEach, test } from 'node:test';
 import { aCentavos, aTextoPesos } from '../compartido/dinero.ts';
 import type { DatosProducto } from '../compartido/producto.ts';
 import { abrirBase, type Base } from './base.ts';
-import { sugerir } from './openFoodFacts.ts';
+import { sugerir } from './sugerencias.ts';
 import { buscar, codigoInterno, guardar, listar } from './productos.ts';
 import { faltaRespaldoDeHoy, prepararRestauracion, reemplazar, respaldar, ultimoRespaldo } from './respaldo.ts';
 
@@ -111,7 +111,10 @@ test('el código interno es EAN-13 válido, empieza con 2 y no se repite', () =>
   assert.match(c, /^2\d{12}$/);
   assert.equal([...c].reduce((s, d, i) => s + Number(d) * (i % 2 ? 3 : 1), 0) % 10, 0);
   guardar(db, refresco({ presentaciones: [{ codigo: c, nombre: 'Pieza', factor: 1, precioVenta: 100 }] }));
-  assert.notEqual(codigoInterno(db), c);
+  const segundo = codigoInterno(db);
+  assert.notEqual(segundo, c);
+  // Dos presentaciones sin guardar todavía tampoco deben recibir el mismo
+  assert.notEqual(codigoInterno(db, [segundo]), segundo);
 });
 
 test('pesos a centavos sin errores de decimales', () => {

@@ -1,5 +1,6 @@
 import type { Base } from './base.ts';
 import { normalizar } from '../compartido/codigo.ts';
+import { sinAcentos } from '../compartido/texto.ts';
 import { DatosProducto, type Presentacion, type Producto } from '../compartido/producto.ts';
 
 type Fila = Omit<Producto, 'activo' | 'presentaciones'> & { activo: number };
@@ -35,6 +36,22 @@ export function buscar(db: Base, codigo: string): { producto: Producto; presenta
     .get(normalizar(codigo)) as { id: number; productoId: number } | undefined;
   if (!pr) return null;
   return { producto: obtener(db, pr.productoId)!, presentacionId: pr.id };
+}
+
+/** Hasta 8 productos activos cuyo nombre o marca contiene todas las palabras; primero los que empiezan igual. */
+export function porNombre(db: Base, texto: string): Producto[] {
+  const buscado = sinAcentos(texto.trim());
+  if (!buscado) return [];
+  const palabras = buscado.split(/\s+/);
+  const filas = db
+    .prepare('select id, nombre, marca from productos where activo = 1 order by nombre collate nocase')
+    .all() as { id: number; nombre: string; marca: string | null }[];
+  return filas
+    .map((f) => ({ id: f.id, nombre: sinAcentos(f.nombre), todo: sinAcentos(`${f.nombre} ${f.marca ?? ''}`) }))
+    .filter((f) => palabras.every((p) => f.todo.includes(p)))
+    .sort((a, b) => Number(b.nombre.startsWith(buscado)) - Number(a.nombre.startsWith(buscado)))
+    .slice(0, 8)
+    .map((f) => obtener(db, f.id)!);
 }
 
 export function guardar(db: Base, entrada: unknown): Producto {
@@ -104,12 +121,12 @@ function actualizar(db: Base, id: number, d: Datos): number {
 }
 
 /** Código EAN-13 que empieza con 2 (uso interno) para lo que no trae código, como pan o granel. */
-export function codigoInterno(db: Base): string {
+export function codigoInterno(db: Base, usados: string[] = []): string {
   const existe = db.prepare('select 1 from presentaciones where codigo = ?');
   for (let n = 1; ; n++) {
     const base = '2' + String(n).padStart(11, '0');
     const suma = [...base].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
     const codigo = base + ((10 - (suma % 10)) % 10);
-    if (!existe.get(codigo)) return codigo;
+    if (!usados.includes(codigo) && !existe.get(codigo)) return codigo;
   }
 }

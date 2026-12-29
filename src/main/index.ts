@@ -7,10 +7,10 @@ import { abrirBase } from './base.ts';
 import * as caja from './caja.ts';
 import * as compras from './compras.ts';
 import * as inventario from './inventario.ts';
-import { sugerir } from './openFoodFacts.ts';
 import * as productos from './productos.ts';
 import * as reportes from './reportes.ts';
 import { crearServicioRespaldo } from './servicioRespaldo.ts';
+import { sugerir } from './sugerencias.ts';
 import * as ventas from './ventas.ts';
 
 const UNA_HORA = 60 * 60 * 1000;
@@ -62,7 +62,8 @@ async function iniciar() {
   atender('productos:buscar', (c) => productos.buscar(base, Codigo.parse(c)));
   atender('productos:sugerir', (c) => sugerir(Codigo.parse(c)));
   atender('productos:guardar', (d) => productos.guardar(base, d));
-  atender('productos:codigoInterno', () => productos.codigoInterno(base));
+  atender('productos:codigoInterno', (usados) => productos.codigoInterno(base, z.array(Codigo).parse(usados)));
+  atender('productos:porNombre', (t) => productos.porNombre(base, z.string().max(200).parse(t)));
 
   atender('usuarios:listar', () => caja.listarUsuarios(base));
   atender('usuarios:crear', (n) => caja.crearUsuario(base, n));
