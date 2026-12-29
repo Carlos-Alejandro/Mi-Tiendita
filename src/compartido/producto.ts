@@ -15,7 +15,7 @@ export const DatosPresentacion = z.object({
     .transform(normalizar)
     .pipe(z.string().regex(/^[^\s]{1,48}$/, 'Falta el código de barras o tiene espacios')),
   nombre: z.string().trim().min(1, 'Falta el nombre de la presentación').max(60),
-  factor: z.number('Falta cuántas piezas trae').positive('Las piezas deben ser más de cero'),
+  factor: z.number('Falta cuánto baja el stock al vender 1').positive('Lo que baja el stock debe ser más de cero'),
   precioVenta: z
     .number('Falta el precio de venta')
     .int('El precio no puede tener fracciones de centavo')

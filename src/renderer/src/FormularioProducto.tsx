@@ -208,7 +208,7 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
             <input value={r.nombre} onChange={(e) => cambiar(r.clave, { nombre: e.target.value })} />
           </label>
           <label>
-            Piezas o kilos que trae
+            Al vender 1 {r.nombre.trim().toLowerCase() || 'presentación'}, el stock baja
             <input inputMode="decimal" value={r.factor} onChange={(e) => cambiar(r.clave, { factor: e.target.value })} />
           </label>
           <label>
