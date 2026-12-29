@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import type { Proveedor } from '../../compartido/compras';
 import { aCentavos, aTextoPesos } from '../../compartido/dinero';
 import type { Producto } from '../../compartido/producto';
 
@@ -7,16 +8,20 @@ type Renglon = { clave: number; id?: number; codigo: string; nombre: string; fac
 type Props = {
   producto?: Producto;
   codigoInicial?: string;
+  /** El stock lo suma la compra; pedirlo también aquí lo contaría dos veces */
+  enCompra?: boolean;
   /** Recibe el producto guardado, o null si se canceló */
   onCerrar: (guardado: Producto | null) => void;
 };
 
 const aNumero = (t: string) => (/^\d+(\.\d+)?$/.test(t.trim()) ? Number(t) : NaN);
 
-export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props) {
+export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar }: Props) {
   const [nombre, setNombre] = useState(producto?.nombre ?? '');
   const [marca, setMarca] = useState(producto?.marca ?? '');
   const [categoria, setCategoria] = useState(producto?.categoria ?? '');
+  const [proveedorId, setProveedorId] = useState(producto?.proveedorId ?? null);
+  const [proveedores, setProveedores] = useState<Proveedor[]>([]);
   const [costo, setCosto] = useState(producto ? aTextoPesos(producto.costo, 4) : '');
   const [stock, setStock] = useState('');
   const [activo, setActivo] = useState(producto?.activo ?? true);
@@ -55,6 +60,10 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
     };
   }, [codigoInicial]);
 
+  useEffect(() => {
+    window.api.proveedores.listar().then(setProveedores, (e: Error) => setError(e.message));
+  }, []);
+
   const cambiar = (clave: number, cambio: Partial<Renglon>) =>
     setRenglones((rs) => rs.map((r) => (r.clave === clave ? { ...r, ...cambio } : r)));
 
@@ -72,7 +81,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
     if (costoCentavos === null) return setError('Escribe el costo en pesos, por ejemplo 14.50');
     const precios = renglones.map((r) => aCentavos(r.precio));
     if (precios.includes(null)) return setError('Escribe el precio de venta en pesos, por ejemplo 19.00');
-    const stockInicial = producto ? 0 : aNumero(stock);
+    const stockInicial = producto || enCompra ? 0 : aNumero(stock);
     if (Number.isNaN(stockInicial)) return setError('Escribe cuánto hay en existencia; si no hay, pon 0');
 
     setGuardando(true);
@@ -82,6 +91,7 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
         nombre,
         marca,
         categoria,
+        proveedorId,
         costo: costoCentavos,
         stockInicial,
         activo,
@@ -143,14 +153,32 @@ export function FormularioProducto({ producto, codigoInicial, onCerrar }: Props)
           Costo por pieza o kilo, con IVA ($)
           <input inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
         </label>
-        {producto ? (
+        {producto && (
           <p className="dato">
-            Stock actual <strong>{producto.stock}</strong>
+            Stock actual <strong>{Number(producto.stock.toFixed(3))}</strong>
           </p>
-        ) : (
+        )}
+        {enCompra && <p className="dato">El stock se suma al registrar la compra.</p>}
+        {!producto && !enCompra && (
           <label>
             Stock inicial, en piezas o kilos
             <input inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} />
+          </label>
+        )}
+        {proveedores.length > 0 && !enCompra && (
+          <label>
+            Proveedor (opcional)
+            <select
+              value={proveedorId ?? ''}
+              onChange={(e) => setProveedorId(Number(e.target.value) || null)}
+            >
+              <option value="">Sin proveedor</option>
+              {proveedores.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nombre}
+                </option>
+              ))}
+            </select>
           </label>
         )}
       </div>

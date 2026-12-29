@@ -29,6 +29,18 @@ const api: Api = {
     recientes: () => pedir('ventas:recientes'),
     cancelar: (id) => pedir('ventas:cancelar', id),
   },
+  proveedores: {
+    listar: () => pedir('proveedores:listar'),
+    guardar: (datos) => pedir('proveedores:guardar', datos),
+  },
+  compras: {
+    registrar: (datos) => pedir('compras:registrar', datos),
+    recientes: () => pedir('compras:recientes'),
+  },
+  inventario: {
+    ajustar: (datos) => pedir('inventario:ajustar', datos),
+    movimientos: (productoId) => pedir('inventario:movimientos', productoId),
+  },
   respaldo: {
     estado: () => pedir('respaldo:estado'),
     elegirCarpeta: () => pedir('respaldo:elegirCarpeta'),

@@ -27,6 +27,7 @@ export const DatosProducto = z.object({
   nombre: z.string().trim().min(1, 'Falta el nombre del producto').max(120),
   marca: opcional,
   categoria: opcional,
+  proveedorId: z.number().int().positive().nullable().default(null),
   /** Centavos por pieza o kilo, con IVA incluido, igual que el precio de venta */
   costo: z.number('Falta el costo').nonnegative('El costo no puede ser negativo'),
   /** Solo cuenta en el alta; después el stock cambia con movimientos */
@@ -50,6 +51,7 @@ export type Producto = {
   nombre: string;
   marca: string | null;
   categoria: string | null;
+  proveedorId: number | null;
   stock: number;
   costo: number;
   activo: boolean;

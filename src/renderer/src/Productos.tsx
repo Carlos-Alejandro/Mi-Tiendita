@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatoPesos } from '../../compartido/dinero';
+import { pareceCodigo } from '../../compartido/codigo';
 import type { Producto } from '../../compartido/producto';
+import { AjusteStock } from './AjusteStock';
 import { CampoEscaner } from './CampoEscaner';
 import { FormularioProducto } from './FormularioProducto';
 
@@ -11,6 +13,7 @@ const sinAcentos = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLo
 export function Productos() {
   const [productos, setProductos] = useState<Producto[]>();
   const [edicion, setEdicion] = useState<Edicion>();
+  const [ajustando, setAjustando] = useState<Producto>();
   const [filtro, setFiltro] = useState('');
   const [error, setError] = useState('');
 
@@ -43,6 +46,18 @@ export function Productos() {
     );
   }
 
+  if (ajustando) {
+    return (
+      <AjusteStock
+        producto={ajustando}
+        onCerrar={() => {
+          setAjustando(undefined);
+          void cargar();
+        }}
+      />
+    );
+  }
+
   const buscado = sinAcentos(filtro.trim());
   const visibles = productos?.filter((p) =>
     sinAcentos([p.nombre, p.marca, p.categoria].join(' ')).includes(buscado),
@@ -68,7 +83,7 @@ export function Productos() {
             onChange={(e) => setFiltro(e.target.value)}
             onKeyDown={(e) => {
               // Si se escanea con el foco aquí, se trata como escaneo
-              if (e.key !== 'Enter' || !/^\d{8,14}$/.test(filtro.trim())) return;
+              if (e.key !== 'Enter' || !pareceCodigo(filtro)) return;
               setFiltro('');
               void abrirCodigo(filtro);
             }}
@@ -81,6 +96,9 @@ export function Productos() {
                 <th className="num">Stock</th>
                 <th className="num">Costo</th>
                 <th>Precio de venta</th>
+                <th>
+                  <span className="oculto">Acciones</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -105,6 +123,11 @@ export function Productos() {
                         {pr.nombre}: {formatoPesos(pr.precioVenta)}
                       </div>
                     ))}
+                  </td>
+                  <td>
+                    <button aria-label={`Ajustar stock de ${p.nombre}`} onClick={() => setAjustando(p)}>
+                      Ajustar stock
+                    </button>
                   </td>
                 </tr>
               ))}

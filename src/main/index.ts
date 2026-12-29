@@ -5,6 +5,8 @@ import type { Respuesta } from '../compartido/api.ts';
 import { formatoPesos } from '../compartido/dinero.ts';
 import { abrirBase } from './base.ts';
 import * as caja from './caja.ts';
+import * as compras from './compras.ts';
+import * as inventario from './inventario.ts';
 import { sugerir } from './openFoodFacts.ts';
 import * as productos from './productos.ts';
 import { crearServicioRespaldo } from './servicioRespaldo.ts';
@@ -88,6 +90,13 @@ async function iniciar() {
     ventas.cancelar(base, venta.id);
     return true;
   });
+
+  atender('proveedores:listar', () => compras.listarProveedores(base));
+  atender('proveedores:guardar', (d) => compras.guardarProveedor(base, d));
+  atender('compras:registrar', (d) => compras.registrar(base, d));
+  atender('compras:recientes', () => compras.recientes(base));
+  atender('inventario:ajustar', (d) => inventario.ajustar(base, d));
+  atender('inventario:movimientos', (id) => inventario.movimientos(base, z.number().int().parse(id)));
 
   const respaldo = crearServicioRespaldo({
     carpetaDatos,

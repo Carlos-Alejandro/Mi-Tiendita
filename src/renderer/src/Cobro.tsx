@@ -1,15 +1,12 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { importe, METODOS, type Metodo } from '../../compartido/caja';
-import { normalizar } from '../../compartido/codigo';
+import { normalizar, pareceCodigo } from '../../compartido/codigo';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
 import { CampoEscaner } from './CampoEscaner';
 import { FormularioProducto } from './FormularioProducto';
 import { agregar, ticketVacio, type RenglonTicket, type TicketAbierto } from './ticket';
 
 const NOMBRES: Record<Metodo, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
-
-// Nadie paga ni compra cantidades de 8 dígitos: si aparecen en otro campo, es un escaneo
-const pareceCodigo = (t: string) => /^\d{8,14}$/.test(t.trim());
 
 type Props = {
   cajero: string;

@@ -4,7 +4,7 @@ import { DatosProducto, type Presentacion, type Producto } from '../compartido/p
 
 type Fila = Omit<Producto, 'activo' | 'presentaciones'> & { activo: number };
 
-const COLUMNAS = 'id, nombre, marca, categoria, stock, costo_promedio as costo, activo';
+const COLUMNAS = 'id, nombre, marca, categoria, proveedor_id as proveedorId, stock, costo_promedio as costo, activo';
 const COLUMNAS_PRESENTACION = 'id, codigo, nombre, factor, precio_venta as precioVenta';
 
 export function listar(db: Base): Producto[] {
@@ -81,9 +81,9 @@ type Datos = ReturnType<typeof DatosProducto.parse>;
 function crear(db: Base, d: Datos): number {
   const { lastInsertRowid } = db
     .prepare(
-      'insert into productos (nombre, marca, categoria, costo_promedio, stock, activo) values (?, ?, ?, ?, ?, ?)',
+      'insert into productos (nombre, marca, categoria, proveedor_id, costo_promedio, stock, activo) values (?, ?, ?, ?, ?, ?, ?)',
     )
-    .run(d.nombre, d.marca, d.categoria, d.costo, d.stockInicial, d.activo ? 1 : 0);
+    .run(d.nombre, d.marca, d.categoria, d.proveedorId, d.costo, d.stockInicial, d.activo ? 1 : 0);
   const id = Number(lastInsertRowid);
   if (d.stockInicial > 0) {
     db.prepare(
@@ -95,8 +95,10 @@ function crear(db: Base, d: Datos): number {
 
 function actualizar(db: Base, id: number, d: Datos): number {
   const r = db
-    .prepare('update productos set nombre = ?, marca = ?, categoria = ?, costo_promedio = ?, activo = ? where id = ?')
-    .run(d.nombre, d.marca, d.categoria, d.costo, d.activo ? 1 : 0, id);
+    .prepare(
+      'update productos set nombre = ?, marca = ?, categoria = ?, proveedor_id = ?, costo_promedio = ?, activo = ? where id = ?',
+    )
+    .run(d.nombre, d.marca, d.categoria, d.proveedorId, d.costo, d.activo ? 1 : 0, id);
   if (r.changes !== 1) throw new Error('El producto ya no existe');
   return id;
 }

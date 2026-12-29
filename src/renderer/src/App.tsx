@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Caja } from './Caja';
+import { compraVacia } from './compra';
+import { Compras } from './Compras';
 import { Productos } from './Productos';
 import { Respaldo } from './Respaldo';
 import { ticketVacio } from './ticket';
 import { Ventas } from './Ventas';
 
-const PANTALLAS = ['Caja', 'Ventas', 'Productos', 'Respaldo'] as const;
+const PANTALLAS = ['Caja', 'Ventas', 'Productos', 'Compras', 'Respaldo'] as const;
 
 export function App() {
   const [actual, setActual] = useState<(typeof PANTALLAS)[number]>('Caja');
-  // Vive aquí para que cambiar de pantalla a media venta no borre el ticket
+  // Viven aquí para que cambiar de pantalla no borre lo que está a medias
   const [ticket, setTicket] = useState(ticketVacio);
+  const [compra, setCompra] = useState(compraVacia);
 
   return (
     <>
@@ -25,6 +28,7 @@ export function App() {
         {actual === 'Caja' && <Caja ticket={ticket} setTicket={setTicket} />}
         {actual === 'Ventas' && <Ventas />}
         {actual === 'Productos' && <Productos />}
+        {actual === 'Compras' && <Compras compra={compra} setCompra={setCompra} />}
         {actual === 'Respaldo' && <Respaldo />}
       </main>
     </>

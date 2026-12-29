@@ -1,6 +1,7 @@
 import { importe, Ticket, type Venta } from '../compartido/caja.ts';
 import type { Base } from './base.ts';
 import { turnoDe } from './caja.ts';
+import { moverStock } from './stock.ts';
 
 type Precio = {
   presentacionId: number;
@@ -64,16 +65,6 @@ export function cancelar(db: Base, id: string) {
       .all(id) as { productoId: number; piezas: number }[];
     for (const i of items) moverStock(db, i.productoId, 'cancelacion', i.piezas, id);
   })();
-}
-
-function moverStock(db: Base, productoId: number, tipo: 'venta' | 'cancelacion', piezas: number, referencia: string) {
-  db.prepare('update productos set stock = stock + ? where id = ?').run(piezas, productoId);
-  db.prepare('insert into movimientos (producto_id, tipo, cantidad, referencia) values (?, ?, ?, ?)').run(
-    productoId,
-    tipo,
-    piezas,
-    referencia,
-  );
 }
 
 type Fila = Omit<Venta, 'cancelada' | 'articulos'> & { estado: string };
