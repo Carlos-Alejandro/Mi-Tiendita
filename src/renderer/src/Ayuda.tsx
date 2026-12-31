@@ -31,10 +31,10 @@ export function Ayuda({ tema, onCerrar }: { tema?: IdTema; onCerrar: () => void 
   const abierto = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const d = dialogo.current!;
-    d.showModal();
+    // Sin limpieza que lo cierre: en desarrollo React monta dos veces, y ese cierre quitaría la ayuda recién abierta
+    if (!d.open) d.showModal();
     abierto.current?.scrollIntoView({ block: 'start' });
     abierto.current?.querySelector('summary')?.focus({ preventScroll: true });
-    return () => d.close();
   }, []);
 
   return (
