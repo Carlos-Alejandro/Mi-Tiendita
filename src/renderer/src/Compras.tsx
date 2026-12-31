@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Compra, Proveedor } from '../../compartido/compras';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
-import { CampoEscaner } from './CampoEscaner';
+import { CampoBuscador, useBuscador } from './Buscador';
 import { CampoNumero } from './CampoNumero';
 import { agregarACompra, compraVacia, type CompraAbierta, type RenglonCompra } from './compra';
 import { fechaLocal } from '../../compartido/fecha';
@@ -14,10 +14,11 @@ const aCantidad = (t: string) => (/^(\d+(\.\d{1,3})?|\.\d{1,3})$/.test(t.trim())
 const importe = (r: RenglonCompra) => Math.round((aCantidad(r.cantidad) ?? 0) * (aCentavos(r.costo, 4) ?? 0));
 
 export function Compras({ compra, setCompra }: Props) {
-  const escaner = useRef<HTMLInputElement>(null);
   const enviando = useRef(false);
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
   const [recientes, setRecientes] = useState<Compra[]>([]);
+  // Lo elegido por nombre suele ir por peso: el cursor pasa a su cantidad
+  const [porPesar, setPorPesar] = useState<string>();
   const [codigoNuevo, setCodigoNuevo] = useState<string>();
   const [editando, setEditando] = useState<Proveedor | 'nuevo'>();
   const [aviso, setAviso] = useState('');
@@ -27,7 +28,22 @@ export function Compras({ compra, setCompra }: Props) {
   const { renglones, proveedorId } = compra;
   const total = renglones.reduce((s, r) => s + importe(r), 0);
   const elegido = proveedores.find((p) => p.id === proveedorId);
-  const enfocar = () => escaner.current?.focus();
+
+  const buscador = useBuscador({
+    onInicio: () => {
+      setAviso('');
+      setError('');
+    },
+    onHallado: (producto, presentacionId, como) => {
+      const { codigo } = producto.presentaciones.find((p) => p.id === presentacionId)!;
+      const esta = renglones.some((r) => r.codigo === codigo);
+      if (como === 'codigo' || !esta) setCompra((c) => agregarACompra(c, producto, presentacionId));
+      setPorPesar(como === 'nombre' ? codigo : undefined);
+    },
+    onNoExiste: setCodigoNuevo,
+    onError: setError,
+  });
+  const { enfocar } = buscador;
 
   const cargar = useCallback(async () => {
     try {
@@ -44,19 +60,6 @@ export function Compras({ compra, setCompra }: Props) {
     setError('');
     setCompra((c) => ({ ...c, renglones: c.renglones.map((r) => (r.codigo === codigo ? { ...r, ...cambio } : r)) }));
   };
-
-  async function escanear(codigo: string) {
-    setAviso('');
-    setError('');
-    enfocar();
-    try {
-      const h = await window.api.productos.buscar(codigo);
-      if (!h) return setCodigoNuevo(codigo);
-      setCompra((c) => agregarACompra(c, h.producto, h.presentacionId));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
 
   async function registrar() {
     if (enviando.current) return;
@@ -116,7 +119,8 @@ export function Compras({ compra, setCompra }: Props) {
   return (
     <>
       <h1>Compras</h1>
-      <div className="barra proveedor">
+      <p className="intro">Registra aquí la mercancía que te llega: sube el stock y actualiza el costo.</p>
+      <div className="barra">
         <label>
           Proveedor (opcional)
           <select
@@ -135,7 +139,7 @@ export function Compras({ compra, setCompra }: Props) {
         <button onClick={() => setEditando('nuevo')}>Agregar proveedor</button>
       </div>
 
-      <CampoEscaner ref={escaner} onCodigo={(c) => void escanear(c)} />
+      <CampoBuscador buscador={buscador} />
       {error && <p role="alert">{error}</p>}
       {aviso && (
         <p role="status" className="resultado">
@@ -144,15 +148,18 @@ export function Compras({ compra, setCompra }: Props) {
       )}
 
       {renglones.length === 0 ? (
-        <p>Escanea lo que llegó para registrar la compra.</p>
+        <div className="vacio">
+          <p>Escanea el primer producto que llegó.</p>
+          <p>Después escribe cuánto llegó y cuánto te costó cada uno, como dice la nota del proveedor.</p>
+        </div>
       ) : (
         <>
           <table className="compra">
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Cantidad</th>
-                <th>Costo de cada uno, con IVA ($)</th>
+                <th>Cuánto llegó</th>
+                <th>Costo de 1, con IVA ($)</th>
                 <th className="num">Importe</th>
                 <th>
                   <span className="oculto">Acciones</span>
@@ -175,8 +182,9 @@ export function Compras({ compra, setCompra }: Props) {
                     <CampoNumero
                       etiqueta={`Cantidad de ${r.nombre}, ${r.presentacion}`}
                       valor={r.cantidad}
+                      autoFocus={r.codigo === porPesar}
                       onCambio={(cantidad) => cambiar(r.codigo, { cantidad })}
-                      onCodigo={(c) => void escanear(c)}
+                      onCodigo={(c) => void buscador.escanear(c)}
                       onEnter={enfocar}
                     />
                   </td>
@@ -185,7 +193,7 @@ export function Compras({ compra, setCompra }: Props) {
                       etiqueta={`Costo de ${r.nombre}, ${r.presentacion}`}
                       valor={r.costo}
                       onCambio={(costo) => cambiar(r.codigo, { costo })}
-                      onCodigo={(c) => void escanear(c)}
+                      onCodigo={(c) => void buscador.escanear(c)}
                       onEnter={enfocar}
                     />
                   </td>
@@ -209,7 +217,7 @@ export function Compras({ compra, setCompra }: Props) {
             <p className="total">
               Total <strong>{formatoPesos(total)}</strong>
             </p>
-            <small>Compáralo con la nota del proveedor antes de registrar.</small>
+            <small>Debe coincidir con la nota del proveedor.</small>
             <button className="principal" disabled={ocupado} onClick={() => void registrar()}>
               Registrar compra
             </button>
@@ -225,14 +233,14 @@ export function Compras({ compra, setCompra }: Props) {
               <tr>
                 <th>Fecha</th>
                 <th>Proveedor</th>
-                <th>Entró al stock</th>
+                <th>Qué llegó</th>
                 <th className="num">Total</th>
               </tr>
             </thead>
             <tbody>
               {recientes.map((c) => (
                 <tr key={c.id}>
-                  <td>{fechaLocal(c.creadaEn)}</td>
+                  <td className="fecha">{fechaLocal(c.creadaEn)}</td>
                   <td>{c.proveedor ?? 'Sin proveedor'}</td>
                   <td>
                     {c.articulos.map((a, i) => (

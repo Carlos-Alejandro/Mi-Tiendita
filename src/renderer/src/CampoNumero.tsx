@@ -8,15 +8,17 @@ type Props = {
   /** Se escaneó con el foco aquí: el campo recupera lo que tenía */
   onCodigo: (codigo: string) => void;
   onEnter: () => void;
+  autoFocus?: boolean;
 };
 
-export function CampoNumero({ etiqueta, valor, onCambio, onCodigo, onEnter }: Props) {
+export function CampoNumero({ etiqueta, valor, onCambio, onCodigo, onEnter, autoFocus }: Props) {
   const previo = useRef(valor);
   return (
     <input
       inputMode="decimal"
       aria-label={etiqueta}
       value={valor}
+      autoFocus={autoFocus}
       // Con todo seleccionado, un escaneo reemplaza el número en vez de pegarse a él
       onFocus={(e) => {
         previo.current = valor;

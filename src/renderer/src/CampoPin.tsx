@@ -5,6 +5,7 @@ export function CampoPin({ etiqueta, valor, onCambio, autoFocus, nota }: Props) 
     <label>
       {etiqueta}
       <input
+        className="pin"
         type="password"
         inputMode="numeric"
         autoComplete="off"

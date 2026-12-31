@@ -23,8 +23,8 @@ function crearVentana() {
   const ventana = new BrowserWindow({
     width: 1100,
     height: 720,
-    minWidth: 760,
-    minHeight: 520,
+    minWidth: 960,
+    minHeight: 600,
     autoHideMenuBar: true,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
@@ -83,7 +83,15 @@ async function iniciar() {
   /** Un cajero no debe recibir el costo, aunque la pantalla no lo muestre */
   const visible = (p: Producto): Producto => (quien().rol === 'dueno' ? p : { ...p, costo: 0 });
 
-  atender('acceso:estado', 'libre', () => ({ sesion: sesion(), ...usuarios.estado(base) }));
+  atender('acceso:estado', 'libre', () => {
+    const turno = caja.turnoAbierto(base);
+    return {
+      sesion: sesion(),
+      ...usuarios.estado(base),
+      tienda: impresion.leerConfig(carpetaDatos)?.tienda ?? null,
+      turno: turno && { cajero: turno.cajero, abiertoEn: turno.abiertoEn },
+    };
+  });
   atender('acceso:crearDueno', 'libre', (d) => iniciarSesion(usuarios.crearDueno(base, d)));
   atender('acceso:entrar', 'libre', (d) => iniciarSesion(usuarios.entrar(base, d)));
   atender('acceso:salir', 'libre', () => void (sesionId = null));

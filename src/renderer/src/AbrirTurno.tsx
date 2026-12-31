@@ -29,9 +29,11 @@ export function AbrirTurno({ cajero, onAbierto }: { cajero: string; onAbierto: (
       }}
     >
       <h1>Abrir turno de {cajero}</h1>
+      <p>El turno empieza ahora y termina cuando cuentes el dinero del cajón.</p>
       <label>
         Efectivo en el cajón al empezar ($)
         <input inputMode="decimal" value={fondo} onChange={(e) => setFondo(e.target.value)} autoFocus />
+        <small>El cambio con el que arrancas. Si no hay, escribe 0.</small>
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="acciones">

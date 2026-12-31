@@ -50,7 +50,7 @@ export function Reportes() {
               <dd>{formatoPesos(ganancia)}</dd>
             </div>
           </dl>
-          <p>La ganancia es lo cobrado menos el costo de lo vendido. No descuenta renta, sueldos, mermas ni impuestos.</p>
+          <p>La ganancia es lo cobrado menos el costo de lo vendido. No descuenta renta, sueldos, pérdidas ni impuestos.</p>
 
           <h2>Qué comprar hoy</h2>
           {diasConVentas < 14 && (
@@ -66,7 +66,7 @@ export function Reportes() {
                   <th>Proveedor</th>
                   <th className="num">Stock</th>
                   <th className="num">Se acaba en</th>
-                  <th className="num">Pedir (piezas o kilos)</th>
+                  <th className="num">Pide (piezas o kilos)</th>
                 </tr>
               </thead>
               <tbody>
@@ -79,7 +79,7 @@ export function Reportes() {
                     </td>
                     <td className="num">
                       {numero(p.stock)}
-                      {p.stock < 0 && <small className="descuadre">Revisa el conteo</small>}
+                      {p.stock < 0 && <small className="descuadre">Vendiste más de lo registrado: cuéntalo</small>}
                     </td>
                     <td className="num">{p.stock <= 0 ? 'Agotado' : `${p.diasParaAgotarse} días`}</td>
                     <td className="num">
@@ -91,8 +91,8 @@ export function Reportes() {
             </table>
           )}
 
-          <h2>Productos</h2>
-          <div role="group" aria-label="Ordenar productos" className="ordenes">
+          <h2>Cómo va cada producto</h2>
+          <div role="group" aria-label="Ordenar productos" className="opciones ordenes">
             {(Object.keys(ORDENES) as (keyof typeof ORDENES)[]).map((o) => (
               <button key={o} aria-pressed={o === orden} onClick={() => setOrden(o)}>
                 {o}
@@ -108,7 +108,7 @@ export function Reportes() {
                 <th>Producto</th>
                 <th className="num">Vendido (piezas o kilos)</th>
                 <th className="num">Ganancia</th>
-                <th className="num">Margen</th>
+                <th className="num">Ganas por cada $100</th>
                 <th className="num">Stock</th>
               </tr>
             </thead>
@@ -121,7 +121,7 @@ export function Reportes() {
                   </td>
                   <td className="num">{numero(p.piezas)}</td>
                   <td className="num">{formatoPesos(p.ganancia)}</td>
-                  <td className="num">{p.margen === null ? 'Sin ventas' : `${p.margen} %`}</td>
+                  <td className="num">{p.margen === null ? 'Sin ventas' : formatoPesos(Math.round(p.margen * 100))}</td>
                   <td className="num">{numero(p.stock)}</td>
                 </tr>
               ))}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Proveedor } from '../../compartido/compras';
-import { aCentavos, aTextoPesos } from '../../compartido/dinero';
-import type { Producto } from '../../compartido/producto';
+import { aCentavos, aTextoPesos, formatoPesos } from '../../compartido/dinero';
+import { esKilo, type Producto } from '../../compartido/producto';
 
 type Renglon = { clave: number; id?: number; codigo: string; nombre: string; factor: string; precio: string };
 
@@ -36,6 +36,8 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
         precio: aTextoPesos(p.precioVenta),
       })) ?? [{ clave: 0, codigo: codigoInicial ?? '', nombre: 'Pieza', factor: '1', precio: '' }],
   );
+  // La forma que mide el stock: vender 1 descuenta 1. Se fija al abrir para que no salte al editar
+  const [claveBase] = useState(() => renglones.find((r) => r.factor === '1')?.clave);
   const [sugerencia, setSugerencia] = useState<'buscando' | 'hallada' | 'nada'>();
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
@@ -119,8 +121,48 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
     campos[campos.indexOf(e.target) + 1]?.focus();
   }
 
+  const base = renglones.find((r) => r.clave === claveBase);
+  const otras = renglones.filter((r) => r !== base);
+  const kilo = !!base && esKilo(base.nombre);
+  const unidad = kilo ? 'kilo' : 'pieza';
+  const unidades = kilo ? 'kilos' : 'piezas';
+
+  /** Lo que deja vender uno, en cuanto hay costo y precio */
+  function ganancia(r: Renglon) {
+    const c = aCentavos(costo, 4);
+    const p = aCentavos(r.precio);
+    const f = aNumero(r.factor);
+    if (!c || p === null || !(f > 0)) return null;
+    const g = Math.round(p - c * f);
+    return g > 0 ? (
+      <small className="gana">Ganas {formatoPesos(g)}.</small>
+    ) : (
+      <small className="descuadre">{g === 0 ? 'No ganas nada con este precio.' : `Pierdes ${formatoPesos(-g)}.`}</small>
+    );
+  }
+
+  const campoCodigo = (r: Renglon) => (
+    <div className="codigo">
+      <label>
+        Código de barras
+        <input
+          value={r.codigo}
+          autoComplete="off"
+          autoFocus={r.clave < 0}
+          onChange={(e) => cambiar(r.clave, { codigo: e.target.value })}
+        />
+      </label>
+      {!r.codigo && (
+        <button type="button" onClick={() => void generarCodigo(r.clave)}>
+          No trae código
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <form
+      className="producto"
       onKeyDown={alPresionar}
       onSubmit={(e) => {
         e.preventDefault();
@@ -129,49 +171,129 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
     >
       <h1>{producto ? 'Editar producto' : 'Producto nuevo'}</h1>
 
+      <label>
+        Nombre
+        <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus />
+        {sugerencia && (
+          <small role="status">
+            {sugerencia === 'buscando' && 'Buscando el nombre en internet…'}
+            {sugerencia === 'hallada' && 'Encontrado en internet; revisa que coincida con el empaque.'}
+            {sugerencia === 'nada' && 'No se encontró en internet; escríbelo como dice el empaque.'}
+          </small>
+        )}
+      </label>
+      {base && campoCodigo(base)}
+
+      {base && (
+        <div>
+          <span className="etiqueta" id="como-se-vende">
+            ¿Cómo lo vendes?
+          </span>
+          <div role="group" aria-labelledby="como-se-vende" className="opciones">
+            <button type="button" aria-pressed={!kilo} onClick={() => kilo && cambiar(base.clave, { nombre: 'Pieza' })}>
+              Por pieza
+            </button>
+            <button type="button" aria-pressed={kilo} onClick={() => !kilo && cambiar(base.clave, { nombre: 'Kilo' })}>
+              Por kilo
+            </button>
+          </div>
+          {kilo && <small>En la caja escribes el peso: 0.300 son 300 gramos.</small>}
+        </div>
+      )}
+
       <div className="campos">
-        <label className="ancho">
-          Nombre
-          <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus />
-          {sugerencia && (
-            <small role="status">
-              {sugerencia === 'buscando' && 'Buscando el nombre en internet…'}
-              {sugerencia === 'hallada' && 'Encontrado en internet; revisa que coincida con el empaque.'}
-              {sugerencia === 'nada' && 'No se encontró en internet; escríbelo como dice el empaque.'}
-            </small>
-          )}
-        </label>
         <label>
-          Marca (opcional)
+          Costo de 1 {unidad}, con IVA ($)
+          <input inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
+          <small>Lo que tú pagas.</small>
+        </label>
+        {base && (
+          <label>
+            Precio de 1 {unidad}, con IVA ($)
+            <input inputMode="decimal" value={base.precio} onChange={(e) => cambiar(base.clave, { precio: e.target.value })} />
+            {ganancia(base) ?? <small>Lo que cobras.</small>}
+          </label>
+        )}
+        {!producto && !enCompra && (
+          <label>
+            Stock: {kilo ? 'cuántos' : 'cuántas'} {unidades} tienes hoy
+            <input inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} />
+            <small>Cuenta lo que hay en la tienda. Si no hay, escribe 0.</small>
+          </label>
+        )}
+      </div>
+      {producto && (
+        <p>
+          Stock: <strong>{Number(producto.stock.toFixed(3))}</strong>. Para corregirlo usa Ajustar stock en la lista.
+        </p>
+      )}
+      {enCompra && <p>El stock se suma al registrar la compra.</p>}
+
+      <h2>¿También lo vendes de otra forma?</h2>
+      <p>
+        {kilo
+          ? 'Por ejemplo, por pieza sin pesarla. Usa el mismo stock.'
+          : 'Por ejemplo, por caja o paquete, con otro código y otro precio. Usa el mismo stock.'}
+      </p>
+      {otras.map((r) => {
+        const nombreForma = r.nombre.trim().toLowerCase() || 'unidad';
+        const factor = aNumero(r.factor);
+        return (
+          <fieldset key={r.clave}>
+            <legend>{r.nombre || 'Otra forma'}</legend>
+            {campoCodigo(r)}
+            <label>
+              Cómo se llama
+              <input value={r.nombre} onChange={(e) => cambiar(r.clave, { nombre: e.target.value })} />
+            </label>
+            <label>
+              {kilo ? `¿Cuántos kilos pesa 1 ${nombreForma}?` : `¿Cuántas piezas trae 1 ${nombreForma}?`}
+              <input inputMode="decimal" value={r.factor} onChange={(e) => cambiar(r.clave, { factor: e.target.value })} />
+              {factor > 0 && (
+                <small>
+                  Al vender 1, el stock baja {factor} {factor === 1 ? unidad : unidades}.
+                </small>
+              )}
+            </label>
+            <label>
+              Precio de 1 {nombreForma}, con IVA ($)
+              <input inputMode="decimal" value={r.precio} onChange={(e) => cambiar(r.clave, { precio: e.target.value })} />
+              {ganancia(r)}
+            </label>
+            {r.id === undefined && (
+              <button type="button" className="discreto" onClick={() => setRenglones((rs) => rs.filter((x) => x.clave !== r.clave))}>
+                Quitar
+              </button>
+            )}
+          </fieldset>
+        );
+      })}
+      <button
+        type="button"
+        onClick={() =>
+          setRenglones((rs) => [
+            ...rs,
+            { clave: siguiente.current--, codigo: '', nombre: kilo ? 'Pieza' : 'Caja', factor: '', precio: '' },
+          ])
+        }
+      >
+        Agregar otra forma de venta
+      </button>
+
+      <h2>Datos opcionales</h2>
+      <div className="campos">
+        <label>
+          Marca
           <input value={marca} onChange={(e) => setMarca(e.target.value)} />
         </label>
         <label>
-          Categoría (opcional)
-          <input value={categoria} onChange={(e) => setCategoria(e.target.value)} />
+          Categoría
+          <input value={categoria} placeholder="Por ejemplo: bebidas" onChange={(e) => setCategoria(e.target.value)} />
         </label>
-        <label>
-          Costo por pieza o kilo, con IVA ($)
-          <input inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} />
-        </label>
-        {producto && (
-          <p className="dato">
-            Stock actual <strong>{Number(producto.stock.toFixed(3))}</strong>
-          </p>
-        )}
-        {enCompra && <p className="dato">El stock se suma al registrar la compra.</p>}
-        {!producto && !enCompra && (
-          <label>
-            Stock inicial, en piezas o kilos
-            <input inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} />
-          </label>
-        )}
         {proveedores.length > 0 && !enCompra && (
           <label>
-            Proveedor (opcional)
-            <select
-              value={proveedorId ?? ''}
-              onChange={(e) => setProveedorId(Number(e.target.value) || null)}
-            >
+            Proveedor
+            <select value={proveedorId ?? ''} onChange={(e) => setProveedorId(Number(e.target.value) || null)}>
               <option value="">Sin proveedor</option>
               {proveedores.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -182,57 +304,6 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
           </label>
         )}
       </div>
-
-      <h2>Códigos y precios</h2>
-      {renglones.map((r) => (
-        <fieldset key={r.clave}>
-          <legend>{r.nombre || 'Presentación'}</legend>
-          <div className="codigo">
-            <label>
-              Código de barras
-              <input
-                value={r.codigo}
-                autoComplete="off"
-                autoFocus={r.clave < 0}
-                onChange={(e) => cambiar(r.clave, { codigo: e.target.value })}
-              />
-            </label>
-            {!r.codigo && (
-              <button type="button" onClick={() => void generarCodigo(r.clave)}>
-                Generar código interno
-              </button>
-            )}
-          </div>
-          <label>
-            Se vende por
-            <input value={r.nombre} onChange={(e) => cambiar(r.clave, { nombre: e.target.value })} />
-          </label>
-          <label>
-            Al vender 1 {r.nombre.trim().toLowerCase() || 'presentación'}, el stock baja
-            <input inputMode="decimal" value={r.factor} onChange={(e) => cambiar(r.clave, { factor: e.target.value })} />
-          </label>
-          <label>
-            Precio de venta, con IVA ($)
-            <input inputMode="decimal" value={r.precio} onChange={(e) => cambiar(r.clave, { precio: e.target.value })} />
-          </label>
-          {r.id === undefined && renglones.length > 1 && (
-            <button type="button" onClick={() => setRenglones((rs) => rs.filter((x) => x.clave !== r.clave))}>
-              Quitar
-            </button>
-          )}
-        </fieldset>
-      ))}
-      <button
-        type="button"
-        onClick={() =>
-          setRenglones((rs) => [
-            ...rs,
-            { clave: siguiente.current--, codigo: '', nombre: 'Caja', factor: '', precio: '' },
-          ])
-        }
-      >
-        Agregar otra presentación
-      </button>
 
       {producto && (
         <label className="casilla">

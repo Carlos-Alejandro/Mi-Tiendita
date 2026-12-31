@@ -7,7 +7,7 @@ const TIPOS: Record<Movimiento['tipo'], string> = {
   venta: 'Venta',
   compra: 'Compra',
   cancelacion: 'Venta cancelada',
-  merma: 'Merma',
+  merma: 'Pérdida',
   ajuste: 'Ajuste',
 };
 
@@ -67,18 +67,18 @@ export function AjusteStock({ producto, onCerrar }: { producto: Producto; onCerr
       >
         <h1>Ajustar stock de {producto.nombre}</h1>
         <p className="dato">
-          Según el sistema hay <strong>{redondear(stock)}</strong>
+          La app tiene registrado <strong>{redondear(stock)}</strong>
         </p>
-        <div role="group" aria-label="Qué pasó" className="metodos">
+        <div role="group" aria-label="Qué pasó" className="opciones">
           <button type="button" aria-pressed={tipo === 'conteo'} onClick={() => setTipo('conteo')}>
-            Conté y hay otra cantidad
+            Conté lo que hay
           </button>
           <button type="button" aria-pressed={tipo === 'merma'} onClick={() => setTipo('merma')}>
             Se dañó, caducó o se perdió
           </button>
         </div>
         <label className="separado">
-          {tipo === 'conteo' ? 'Cuántas piezas o kilos contaste' : 'Cuántas piezas o kilos se perdieron'}
+          {tipo === 'conteo' ? '¿Cuánto contaste? (piezas o kilos)' : '¿Cuánto se perdió? (piezas o kilos)'}
           <input
             inputMode="decimal"
             value={texto}
@@ -93,8 +93,12 @@ export function AjusteStock({ producto, onCerrar }: { producto: Producto; onCerr
           {queda !== null && <small>El stock quedará en {redondear(queda)}.</small>}
         </label>
         <label>
-          Motivo (opcional)
-          <input value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          ¿Por qué? (opcional)
+          <input
+            value={motivo}
+            placeholder={tipo === 'conteo' ? 'Por ejemplo: conteo semanal' : 'Por ejemplo: caducado'}
+            onChange={(e) => setMotivo(e.target.value)}
+          />
         </label>
         {error && <p role="alert">{error}</p>}
         {aviso && <p role="status">{aviso}</p>}
@@ -110,7 +114,7 @@ export function AjusteStock({ producto, onCerrar }: { producto: Producto; onCerr
 
       {movimientos.length > 0 && (
         <>
-          <h2>Movimientos</h2>
+          <h2>Entradas y salidas de este producto</h2>
           <table>
             <thead>
               <tr>

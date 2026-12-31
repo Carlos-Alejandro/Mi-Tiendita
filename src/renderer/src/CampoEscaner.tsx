@@ -2,7 +2,8 @@ import { useEffect, useImperativeHandle, useRef, type Ref } from 'react';
 import { normalizar } from '../../compartido/codigo';
 
 type Props = {
-  onCodigo: (codigo: string) => void;
+  /** Si devuelve false, lo escrito se queda en el campo */
+  onCodigo: (codigo: string) => void | false;
   /** Avisa mientras se escribe, para buscar por nombre */
   onTexto?: (texto: string) => void;
   indicacion?: string;
@@ -27,8 +28,8 @@ export function CampoEscaner({ onCodigo, onTexto, indicacion = 'Escanea o escrib
         if (e.key !== 'Enter') return;
         e.preventDefault();
         const codigo = normalizar(e.currentTarget.value);
+        if (codigo && onCodigo(codigo) === false) return;
         e.currentTarget.value = ''; // listo para el siguiente escaneo
-        if (codigo) onCodigo(codigo);
       }}
     />
   );

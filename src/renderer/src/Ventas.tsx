@@ -61,7 +61,7 @@ export function Ventas() {
           <tbody>
             {ventas.map((v) => (
               <tr key={v.id} className={v.cancelada ? 'inactivo' : undefined}>
-                <td>{fechaLocal(v.creadaEn)}</td>
+                <td className="fecha">{fechaLocal(v.creadaEn)}</td>
                 <td>
                   {v.articulos.map((a, i) => (
                     <div key={i}>
@@ -76,11 +76,11 @@ export function Ventas() {
                   {v.cancelada ? (
                     'Cancelada'
                   ) : (
-                    <div className="opciones">
+                    <div className="acciones-fila">
                       <button disabled={imprimiendo} onClick={() => void imprimir(v.id)}>
-                        Imprimir
+                        Imprimir ticket
                       </button>
-                      <button onClick={() => setCancelando(v)}>Cancelar</button>
+                      <button onClick={() => setCancelando(v)}>Cancelar venta</button>
                     </div>
                   )}
                 </td>

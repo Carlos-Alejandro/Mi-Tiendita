@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { fechaLocal } from '../../compartido/fecha';
 import type { EstadoAcceso, Sesion } from '../../compartido/usuario';
 import { CampoPin } from './CampoPin';
 
@@ -6,12 +7,23 @@ type Props = { estado: EstadoAcceso; aviso: string; onEntrar: (s: Sesion) => voi
 
 export function Acceso({ estado, aviso, onEntrar }: Props) {
   return (
-    <main>
-      {aviso && <p role="status">{aviso}</p>}
-      {estado.configurado ? (
-        <Entrar usuarios={estado.usuarios} onEntrar={onEntrar} />
-      ) : (
-        <CrearDueno usuarios={estado.usuarios} onEntrar={onEntrar} />
+    <main className="acceso">
+      <p className="rotulo">{estado.tienda ?? 'Mi Tiendita'}</p>
+      <div className="fachada">
+        <div className="toldo" aria-hidden="true" />
+        {aviso && <p role="status">{aviso}</p>}
+        {estado.configurado ? (
+          <Entrar usuarios={estado.usuarios} onEntrar={onEntrar} />
+        ) : (
+          <CrearDueno usuarios={estado.usuarios} onEntrar={onEntrar} />
+        )}
+      </div>
+      {estado.configurado && (
+        <p className="turno">
+          {estado.turno
+            ? `Caja abierta por ${estado.turno.cajero} desde el ${fechaLocal(estado.turno.abiertoEn)}`
+            : 'La caja está cerrada. Entra para abrir turno.'}
+        </p>
       )}
     </main>
   );
@@ -42,22 +54,26 @@ function Entrar({ usuarios, onEntrar }: FormularioProps) {
         void entrar();
       }}
     >
-      <h1>Entrar</h1>
-      <label>
-        Nombre
-        <select value={elegido} onChange={(e) => setElegido(e.target.value)} autoFocus={!elegido}>
-          <option value="" disabled>
-            Elige tu nombre
-          </option>
-          {usuarios.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.nombre}
-            </option>
-          ))}
-        </select>
-      </label>
+      <h1>¿Quién eres?</h1>
+      <div role="group" aria-label="Quién eres" className="opciones nombres">
+        {usuarios.map((u) => (
+          <button
+            key={u.id}
+            type="button"
+            aria-pressed={String(u.id) === elegido}
+            onClick={() => {
+              setElegido(String(u.id));
+              setPin('');
+              setError('');
+            }}
+          >
+            {u.nombre}
+          </button>
+        ))}
+      </div>
       <CampoPin
-        etiqueta="PIN"
+        key={elegido}
+        etiqueta="Tu PIN de 4 dígitos"
         valor={pin}
         onCambio={(p) => {
           setPin(p);
@@ -127,8 +143,11 @@ function CrearDueno({ usuarios, onEntrar }: FormularioProps) {
           <input value={nombre} onChange={(e) => setNombre(e.target.value)} autoFocus />
         </label>
       )}
-      <CampoPin etiqueta="PIN de 4 dígitos" valor={pin} onCambio={setPin} nota="Anótalo en un lugar seguro: la app no puede mostrártelo después." />
-      <CampoPin etiqueta="Repite el PIN" valor={repetido} onCambio={setRepetido} />
+      <div className="pines">
+        <CampoPin etiqueta="PIN de 4 dígitos" valor={pin} onCambio={setPin} />
+        <CampoPin etiqueta="Repite el PIN" valor={repetido} onCambio={setRepetido} />
+        <small>Anótalo en un lugar seguro: la app no puede mostrártelo después.</small>
+      </div>
       {error && <p role="alert">{error}</p>}
       <div className="acciones">
         <button type="submit" className="principal">

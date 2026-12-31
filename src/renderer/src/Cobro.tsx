@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { importe, METODOS, type Metodo } from '../../compartido/caja';
 import { normalizar, pareceCodigo } from '../../compartido/codigo';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
-import type { Producto } from '../../compartido/producto';
 import type { Sesion } from '../../compartido/usuario';
-import { CampoEscaner } from './CampoEscaner';
+import { esKilo, type Producto } from '../../compartido/producto';
+import { CampoBuscador, useBuscador } from './Buscador';
 import { FormularioProducto } from './FormularioProducto';
 import { agregar, ticketVacio, type RenglonTicket, type TicketAbierto } from './ticket';
 
@@ -18,26 +18,40 @@ type Props = {
 };
 
 export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
-  const escaner = useRef<HTMLInputElement>(null);
   const [metodo, setMetodo] = useState<Metodo>('efectivo');
   const [recibido, setRecibido] = useState('');
   const [codigoNuevo, setCodigoNuevo] = useState<string>();
-  const [coincidencias, setCoincidencias] = useState<Producto[]>([]);
-  const ultimaBusqueda = useRef(0);
   // Lo elegido por nombre suele ir por peso: el cursor pasa a su cantidad
   const [porPesar, setPorPesar] = useState<string>();
-  const [aviso, setAviso] = useState('');
-  /** La última venta, mientras se ve su aviso */
-  const [cobrada, setCobrada] = useState<{ ventaId: string; recibido?: number }>();
+  /** La última venta, hasta que empieza la siguiente */
+  const [cobrada, setCobrada] = useState<{ ventaId: string; total: number; recibido?: number; cambio: number }>();
   const [imprimiendo, setImprimiendo] = useState(false);
   const [error, setError] = useState('');
   const [cobrando, setCobrando] = useState(false);
 
-  const enfocar = () => escaner.current?.focus();
   const { renglones } = ticket;
   const total = renglones.reduce((s, r) => s + importe(r.precioVenta, r.cantidad), 0);
   const recibidoCentavos = aCentavos(recibido);
   const cambio = metodo === 'efectivo' && recibidoCentavos !== null ? recibidoCentavos - total : null;
+
+  const buscador = useBuscador({
+    onInicio: () => {
+      setCobrada(undefined);
+      setError('');
+    },
+    onHallado: (producto: Producto, presentacionId, como) => {
+      if (!producto.activo) return setError(`"${producto.nombre}" está desactivado; el dueño puede activarlo en Productos.`);
+      const { codigo } = producto.presentaciones.find((p) => p.id === presentacionId)!;
+      const esta = renglones.some((r) => r.codigo === codigo);
+      if (como === 'codigo' || !esta) setTicket((t) => agregar(t, producto, presentacionId));
+      if (como === 'nombre') setPorPesar(codigo);
+    },
+    onNoExiste: (codigo) => {
+      if (sesion.rol === 'dueno') return setCodigoNuevo(codigo);
+      setError(`El código ${codigo} no está registrado; pídele al dueño que lo agregue`);
+    },
+    onError: setError,
+  });
 
   // Al volver de otra pantalla, un precio o un nombre pudo cambiar
   async function actualizarPrecios() {
@@ -61,57 +75,13 @@ export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
   const alMontar = useRef(actualizarPrecios);
   useEffect(() => void alMontar.current().catch((e: Error) => setError(e.message)), []);
 
-  async function buscarNombre(texto: string): Promise<Producto[]> {
-    const turno = ++ultimaBusqueda.current;
-    // Los códigos son números: solo se busca por nombre cuando hay letras
-    const lista = /\p{L}{2}/u.test(texto) ? await window.api.productos.porNombre(texto) : [];
-    // Si ya se escribió algo más, esta respuesta llegó tarde
-    if (turno === ultimaBusqueda.current) setCoincidencias(lista);
-    return lista;
-  }
-
-  function elegir(producto: Producto, presentacionId: number) {
-    const { codigo } = producto.presentaciones.find((p) => p.id === presentacionId)!;
-    setCoincidencias([]);
-    setAviso('');
-    setError('');
-    escaner.current!.value = '';
-    if (!renglones.some((r) => r.codigo === codigo)) setTicket((t) => agregar(t, producto, presentacionId));
-    setPorPesar(codigo);
-  }
-
-  async function escanear(codigo: string) {
-    setAviso('');
-    setError('');
-    enfocar();
-    try {
-      const h = await window.api.productos.buscar(codigo);
-      if (!h) {
-        const lista = await buscarNombre(codigo);
-        const [unico] = lista;
-        if (unico && lista.length === 1 && unico.presentaciones.length === 1) {
-          return elegir(unico, unico.presentaciones[0]!.id);
-        }
-        if (lista.length) return;
-        if (!/\d/.test(codigo)) return setError(`Ningún producto coincide con "${codigo}"`);
-        if (sesion.rol !== 'dueno') return setError(`El código ${codigo} no está registrado; pídele al dueño que lo agregue`);
-        return setCodigoNuevo(codigo);
-      }
-      void buscarNombre('');
-      if (!h.producto.activo) return setError(`"${h.producto.nombre}" está desactivado; el dueño puede activarlo en Productos.`);
-      setTicket((t) => agregar(t, h.producto, h.presentacionId));
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
   const cambiarCantidad = (codigo: string, cantidad: number) => {
     setPorPesar(undefined);
     setTicket((t) => ({
       ...t,
       renglones: t.renglones.flatMap((r) => (r.codigo !== codigo ? [r] : cantidad > 0 ? [{ ...r, cantidad }] : [])),
     }));
-    enfocar();
+    buscador.enfocar();
   };
 
   async function cobrar() {
@@ -129,8 +99,12 @@ export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
         metodoPago: metodo,
         renglones: renglones.map(({ codigo, cantidad }) => ({ codigo, cantidad })),
       });
-      setAviso(`Venta de ${formatoPesos(venta.total)} cobrada.` + (cambio ? ` Cambio: ${formatoPesos(cambio)}` : ''));
-      setCobrada({ ventaId: ticket.id, recibido: cambio === null ? undefined : recibidoCentavos! });
+      setCobrada({
+        ventaId: ticket.id,
+        total: venta.total,
+        recibido: cambio === null ? undefined : recibidoCentavos!,
+        cambio: cambio ?? 0,
+      });
       setTicket(ticketVacio());
       setRecibido('');
       setMetodo('efectivo');
@@ -139,19 +113,19 @@ export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
       await actualizarPrecios().catch(() => undefined);
     }
     setCobrando(false);
-    enfocar();
+    buscador.enfocar();
   }
 
   async function imprimir() {
     setError('');
     setImprimiendo(true);
     try {
-      await window.api.impresion.ticket(cobrada!);
+      await window.api.impresion.ticket({ ventaId: cobrada!.ventaId, recibido: cobrada!.recibido });
     } catch (e) {
       setError((e as Error).message);
     }
     setImprimiendo(false);
-    enfocar();
+    buscador.enfocar();
   }
 
   if (codigoNuevo) {
@@ -171,7 +145,6 @@ export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
     <>
       <div className="encabezado">
         <h1>Caja</h1>
-        <span>Cobra {sesion.nombre}</span>
         <button
           onClick={() => {
             if (renglones.length) return setError('Cobra o vacía el ticket antes de cerrar el turno');
@@ -182,146 +155,140 @@ export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
         </button>
       </div>
 
-      <CampoEscaner
-        ref={escaner}
-        indicacion="Escanea, o escribe el código o el nombre"
-        onCodigo={(c) => void escanear(c)}
-        onTexto={(t) => void buscarNombre(t).catch((e: Error) => setError(e.message))}
-      />
-      {coincidencias.length > 0 && (
-        <ul className="coincidencias" aria-label="Productos que coinciden">
-          {coincidencias.flatMap((p) =>
-            p.presentaciones.map((pr) => (
-              <li key={pr.id}>
-                <button onClick={() => elegir(p, pr.id)}>
-                  <span>
-                    {p.nombre} <small>{pr.nombre}</small>
-                  </span>
-                  {formatoPesos(pr.precioVenta)}
-                </button>
-              </li>
-            )),
-          )}
-        </ul>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {aviso && (
-        <div className="encabezado cobrada">
-          <p role="status" className="resultado">
-            {aviso}
-          </p>
-          <button disabled={imprimiendo} onClick={() => void imprimir()}>
-            Imprimir ticket
-          </button>
-        </div>
-      )}
-
       <div className="caja">
         <section aria-label="Ticket">
+          <CampoBuscador buscador={buscador} />
+          {error && <p role="alert">{error}</p>}
           {renglones.length === 0 ? (
-            <p>Escanea un producto para empezar el ticket.</p>
+            <div className="vacio">
+              <p>Escanea un producto para empezar.</p>
+              <p>
+                Si no tiene código, escribe su nombre. Si va por peso, pon los kilos en la cantidad: 0.300 son 300 gramos.
+              </p>
+            </div>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Producto</th>
-                  <th>Cantidad</th>
-                  <th className="num">Importe</th>
-                </tr>
-              </thead>
-              <tbody>
-                {renglones.map((r) => (
-                  <tr key={r.codigo}>
-                    <td>
-                      {r.nombre}
-                      <small>
-                        {r.presentacion}, {formatoPesos(r.precioVenta)}
-                      </small>
-                    </td>
-                    <td>
-                      <div className="cantidad">
-                        <button
-                          aria-label={r.cantidad > 1 ? `Quitar uno de ${r.nombre}, ${r.presentacion}` : `Quitar ${r.nombre}, ${r.presentacion}, del ticket`}
-                          onClick={() => cambiarCantidad(r.codigo, r.cantidad - 1)}
-                        >
-                          −
-                        </button>
-                        <Cantidad
-                          key={`${r.cantidad}${porPesar === r.codigo}`}
-                          enfocar={porPesar === r.codigo}
-                          renglon={r}
-                          onCambio={(n) => cambiarCantidad(r.codigo, n)}
-                          onCodigo={(c) => void escanear(c)}
-                        />
-                        <button aria-label={`Agregar uno de ${r.nombre}, ${r.presentacion}`} onClick={() => cambiarCantidad(r.codigo, r.cantidad + 1)}>
-                          +
-                        </button>
-                      </div>
-                    </td>
-                    <td className="num">{formatoPesos(importe(r.precioVenta, r.cantidad))}</td>
+            <>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Producto</th>
+                    <th>Cantidad</th>
+                    <th className="num">Importe</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {renglones.map((r) => (
+                    <tr key={r.codigo}>
+                      <td>
+                        {r.nombre}
+                        <small>
+                          {r.presentacion}, {formatoPesos(r.precioVenta)}
+                        </small>
+                      </td>
+                      <td>
+                        <div className="cantidad">
+                          <button
+                            aria-label={r.cantidad > 1 ? `Quitar uno de ${r.nombre}, ${r.presentacion}` : `Quitar ${r.nombre}, ${r.presentacion}, del ticket`}
+                            onClick={() => cambiarCantidad(r.codigo, r.cantidad - 1)}
+                          >
+                            −
+                          </button>
+                          <Cantidad
+                            key={`${r.cantidad}${porPesar === r.codigo}`}
+                            enfocar={porPesar === r.codigo}
+                            renglon={r}
+                            onCambio={(n) => cambiarCantidad(r.codigo, n)}
+                            onCodigo={(c) => void buscador.escanear(c)}
+                          />
+                          <button aria-label={`Agregar uno de ${r.nombre}, ${r.presentacion}`} onClick={() => cambiarCantidad(r.codigo, r.cantidad + 1)}>
+                            +
+                          </button>
+                        </div>
+                        {esKilo(r.presentacion) && r.cantidad < 1 && <small>{Math.round(r.cantidad * 1000)} gramos</small>}
+                      </td>
+                      <td className="num">{formatoPesos(importe(r.precioVenta, r.cantidad))}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <button
+                className="discreto"
+                disabled={cobrando}
+                onClick={() => {
+                  setTicket(ticketVacio());
+                  setRecibido('');
+                  setError('');
+                  buscador.enfocar();
+                }}
+              >
+                Vaciar ticket
+              </button>
+            </>
           )}
         </section>
 
-        {renglones.length > 0 && (
-          <section className="pago" aria-label="Pago">
-            <p className="total">
-              Total <strong>{formatoPesos(total)}</strong>
+        {cobrada && renglones.length === 0 ? (
+          <section className="pago" aria-label="Venta cobrada">
+            <p role="status" className="cartel">
+              {cobrada.cambio ? 'Entrega de cambio' : 'Cobrado'}
+              <strong>{formatoPesos(cobrada.cambio || cobrada.total)}</strong>
+              {!!cobrada.cambio && <small>Venta de {formatoPesos(cobrada.total)} cobrada</small>}
             </p>
-            <div role="group" aria-label="Forma de pago" className="metodos">
-              {METODOS.map((m) => (
-                <button
-                  key={m}
-                  aria-pressed={m === metodo}
-                  onClick={() => {
-                    setMetodo(m);
-                    enfocar();
-                  }}
-                >
-                  {NOMBRES[m]}
-                </button>
-              ))}
-            </div>
-            {metodo === 'efectivo' && (
-              <label>
-                Cuánto te dieron ($, opcional)
-                <input
-                  inputMode="decimal"
-                  value={recibido}
-                  onChange={(e) => {
-                    setRecibido(e.target.value);
-                    setError('');
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key !== 'Enter') return;
-                    if (!pareceCodigo(recibido)) return void cobrar();
-                    setRecibido('');
-                    void escanear(normalizar(recibido));
-                  }}
-                />
-              </label>
-            )}
-            {cambio !== null && cambio >= 0 && !pareceCodigo(recibido) && (
-              <p className="total">
-                Cambio <strong>{formatoPesos(cambio)}</strong>
-              </p>
-            )}
-            <button className="principal" disabled={cobrando} onClick={() => void cobrar()}>
-              Cobrar
+            <button disabled={imprimiendo} onClick={() => void imprimir()}>
+              Imprimir ticket
             </button>
-            <button
-              disabled={cobrando}
-              onClick={() => {
-                setTicket(ticketVacio());
-                setRecibido('');
-                setError('');
-                enfocar();
-              }}
-            >
-              Vaciar ticket
+          </section>
+        ) : (
+          <section className="pago" aria-label="Pago">
+            <p className="cartel">
+              Total
+              <strong>{formatoPesos(total)}</strong>
+            </p>
+            {renglones.length > 0 && (
+              <>
+                <div role="group" aria-label="Forma de pago" className="opciones">
+                  {METODOS.map((m) => (
+                    <button
+                      key={m}
+                      aria-pressed={m === metodo}
+                      onClick={() => {
+                        setMetodo(m);
+                        buscador.enfocar();
+                      }}
+                    >
+                      {NOMBRES[m]}
+                    </button>
+                  ))}
+                </div>
+                {metodo === 'efectivo' && (
+                  <label>
+                    ¿Con cuánto te pagan? ($)
+                    <input
+                      inputMode="decimal"
+                      value={recibido}
+                      onChange={(e) => {
+                        setRecibido(e.target.value);
+                        setError('');
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key !== 'Enter') return;
+                        if (!pareceCodigo(recibido)) return void cobrar();
+                        setRecibido('');
+                        void buscador.escanear(normalizar(recibido));
+                      }}
+                    />
+                    <small>Para calcular el cambio. Si te pagan exacto, déjalo vacío.</small>
+                  </label>
+                )}
+                {cambio !== null && cambio >= 0 && !pareceCodigo(recibido) && (
+                  <p className="total">
+                    Cambio <strong>{formatoPesos(cambio)}</strong>
+                  </p>
+                )}
+              </>
+            )}
+            <button className="principal" disabled={cobrando || !renglones.length} onClick={() => void cobrar()}>
+              Cobrar
             </button>
           </section>
         )}

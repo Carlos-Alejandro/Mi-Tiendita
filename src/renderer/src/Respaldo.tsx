@@ -72,17 +72,20 @@ export function Respaldo({ onRestaurado }: { onRestaurado: () => void }) {
             >
               {estado.carpeta ? 'Cambiar carpeta' : 'Elegir carpeta'}
             </button>
-            <button
-              disabled={ocupado}
-              onClick={() =>
-                void hacer(async () => {
-                  if (await respaldo.restaurar()) onRestaurado();
-                })
-              }
-            >
-              Restaurar un respaldo
-            </button>
           </div>
+
+          <h2>Recuperar datos</h2>
+          <p>Úsalo si cambiaste de PC o se perdió algo. Los datos de la copia reemplazan a los actuales.</p>
+          <button
+            disabled={ocupado}
+            onClick={() =>
+              void hacer(async () => {
+                if (await respaldo.restaurar()) onRestaurado();
+              })
+            }
+          >
+            Restaurar un respaldo
+          </button>
         </>
       )}
       {!estado && error && <p role="alert">{error}</p>}

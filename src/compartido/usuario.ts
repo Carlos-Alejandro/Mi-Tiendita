@@ -33,4 +33,8 @@ export type EstadoAcceso = {
   /** false hasta que exista un dueño con PIN */
   configurado: boolean;
   usuarios: { id: number; nombre: string }[];
+  /** El nombre configurado para el ticket */
+  tienda: string | null;
+  /** Quién tiene la caja abierta, para saberlo antes de entrar */
+  turno: { cajero: string; abiertoEn: string } | null;
 };

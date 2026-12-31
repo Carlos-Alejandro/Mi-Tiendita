@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ANCHOS, type ConfigTicket } from '../../compartido/impresion';
 
-export function ConfigurarTicket() {
+export function ConfigurarTicket({ onGuardado }: { onGuardado: () => void }) {
   const [impresoras, setImpresoras] = useState<string[]>();
   const [datos, setDatos] = useState<ConfigTicket>({ tienda: '', impresora: '', ancho: 58 });
   const [aviso, setAviso] = useState('');
@@ -26,7 +26,8 @@ export function ConfigurarTicket() {
   async function guardar() {
     try {
       await window.api.impresion.guardar(datos);
-      setAviso('Guardado. Para probar, imprime una venta desde Ventas.');
+      setAviso('Guardado.');
+      onGuardado();
     } catch (e) {
       setError((e as Error).message);
     }
@@ -43,7 +44,7 @@ export function ConfigurarTicket() {
         void guardar();
       }}
     >
-      <h1>Ticket</h1>
+      <h1>Ticket e impresora</h1>
       <label>
         Nombre de la tienda
         <input value={datos.tienda} onChange={(e) => cambiar({ tienda: e.target.value })} />
@@ -51,15 +52,13 @@ export function ConfigurarTicket() {
       <label>
         Impresora
         <select value={datos.impresora} onChange={(e) => cambiar({ impresora: e.target.value })}>
-          <option value="" disabled>
-            Elige una impresora
-          </option>
+          <option value="">Sin impresora</option>
           {falta && <option value={datos.impresora}>{datos.impresora} (no conectada)</option>}
           {impresoras.map((i) => (
             <option key={i}>{i}</option>
           ))}
         </select>
-        <small>Aparecen las que ya están instaladas en Windows.</small>
+        <small>Aparecen las instaladas en Windows. Para probarla, imprime una venta desde Ventas.</small>
       </label>
       <label>
         Ancho del papel

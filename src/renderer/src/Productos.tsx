@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { formatoPesos } from '../../compartido/dinero';
-import { pareceCodigo } from '../../compartido/codigo';
 import type { Producto } from '../../compartido/producto';
 import { sinAcentos } from '../../compartido/texto';
 import { AjusteStock } from './AjusteStock';
@@ -22,14 +21,23 @@ export function Productos() {
   );
   useEffect(() => void cargar(), [cargar]);
 
-  async function abrirCodigo(codigo: string) {
-    setError('');
-    try {
-      const hallado = await window.api.productos.buscar(codigo);
-      setEdicion(hallado ? { producto: hallado.producto } : { codigo });
-    } catch (e) {
-      setError((e as Error).message);
-    }
+  const buscado = sinAcentos(filtro.trim());
+  const visibles = productos?.filter((p) =>
+    sinAcentos([p.nombre, p.marca, p.categoria, ...p.presentaciones.map((pr) => pr.codigo)].join(' ')).includes(buscado),
+  );
+
+  /** Enter en el buscador: abre lo escaneado, o lo registra si es nuevo */
+  function abrir(codigo: string) {
+    // Sin la lista no se sabe si ya existe
+    if (!productos) return false;
+    const hallado = productos.find((p) => p.presentaciones.some((pr) => pr.codigo === codigo));
+    const [unico, otro] = visibles ?? [];
+    const producto = hallado ?? (/\p{L}/u.test(codigo) && !otro ? unico : undefined);
+    if (producto) setEdicion({ producto });
+    // Con letras y sin números es un nombre: se queda escrito para corregirlo
+    else if (visibles?.length || !/\d/.test(codigo)) return false;
+    else setEdicion({ codigo });
+    setFiltro('');
   }
 
   if (edicion) {
@@ -57,36 +65,27 @@ export function Productos() {
     );
   }
 
-  const buscado = sinAcentos(filtro.trim());
-  const visibles = productos?.filter((p) =>
-    sinAcentos([p.nombre, p.marca, p.categoria].join(' ')).includes(buscado),
-  );
-
   return (
     <>
-      <h1>Productos</h1>
-      <div className="barra">
-        <CampoEscaner onCodigo={(c) => void abrirCodigo(c)} />
-        <button onClick={() => setEdicion({})}>Agregar sin código</button>
+      <div className="encabezado">
+        <h1>Productos</h1>
+        <button className="principal" onClick={() => setEdicion({})}>Agregar producto</button>
       </div>
+      <CampoEscaner
+        indicacion="Escanea para abrir o registrar, o busca por nombre"
+        onCodigo={abrir}
+        onTexto={setFiltro}
+      />
       {error && <p role="alert">{error}</p>}
 
-      {productos?.length === 0 && <p>Aún no hay productos. Escanea el primero para registrarlo.</p>}
+      {productos?.length === 0 && (
+        <div className="vacio">
+          <p>Aún no hay productos. Escanea el primero para registrarlo.</p>
+          <p>Si no trae código de barras, como el pan o la verdura, usa Agregar producto.</p>
+        </div>
+      )}
       {!!productos?.length && (
         <>
-          <input
-            type="search"
-            aria-label="Filtrar la lista"
-            placeholder="Filtrar por nombre, marca o categoría"
-            value={filtro}
-            onChange={(e) => setFiltro(e.target.value)}
-            onKeyDown={(e) => {
-              // Si se escanea con el foco aquí, se trata como escaneo
-              if (e.key !== 'Enter' || !pareceCodigo(filtro)) return;
-              setFiltro('');
-              void abrirCodigo(filtro);
-            }}
-          />
           <table>
             <thead>
               <tr>
@@ -113,7 +112,7 @@ export function Productos() {
                   <td>{p.categoria}</td>
                   <td className="num">
                     {Number(p.stock.toFixed(3))}
-                    {p.stock < 0 && <small className="descuadre">Revisa el conteo</small>}
+                    {p.stock < 0 && <small className="descuadre">Vendiste más de lo registrado: cuéntalo</small>}
                   </td>
                   <td className="num">{formatoPesos(p.costo)}</td>
                   <td>
@@ -132,7 +131,7 @@ export function Productos() {
               ))}
             </tbody>
           </table>
-          {visibles?.length === 0 && <p>Ningún producto coincide con el filtro.</p>}
+          {visibles?.length === 0 && <p>Ningún producto coincide. Si es nuevo, escanéalo o usa Agregar producto.</p>}
         </>
       )}
     </>

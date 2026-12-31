@@ -13,13 +13,15 @@ import { Usuarios } from './Usuarios';
 import { Ventas } from './Ventas';
 
 const DEL_CAJERO = ['Caja', 'Ventas'] as const;
-const DEL_DUENO = [...DEL_CAJERO, 'Productos', 'Compras', 'Reportes', 'Usuarios', 'Ticket', 'Respaldo'] as const;
+const DIARIAS = [...DEL_CAJERO, 'Productos', 'Compras', 'Reportes'] as const;
+const AJUSTES = ['Usuarios', 'Ticket e impresora', 'Respaldo'] as const;
+type Pantalla = (typeof DIARIAS)[number] | (typeof AJUSTES)[number];
 
 export function App() {
   const [acceso, setAcceso] = useState<EstadoAcceso>();
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
-  const [actual, setActual] = useState<(typeof DEL_DUENO)[number]>('Caja');
+  const [actual, setActual] = useState<Pantalla>('Caja');
   // Viven aquí para que cambiar de pantalla no borre lo que está a medias
   const [ticket, setTicket] = useState(ticketVacio);
   const [compra, setCompra] = useState(compraVacia);
@@ -48,25 +50,36 @@ export function App() {
   const { sesion } = acceso;
   if (!sesion) return <Acceso estado={acceso} aviso={aviso} onEntrar={entrar} />;
 
+  const boton = (n: Pantalla) => (
+    <button key={n} aria-current={n === actual ? 'page' : undefined} onClick={() => setActual(n)}>
+      {n}
+    </button>
+  );
+
   return (
-    <>
+    <div className="app">
       <nav aria-label="Pantallas">
-        {(sesion.rol === 'dueno' ? DEL_DUENO : DEL_CAJERO).map((n) => (
-          <button key={n} aria-current={n === actual ? 'page' : undefined} onClick={() => setActual(n)}>
-            {n}
-          </button>
-        ))}
-        <span className="sesion">{sesion.nombre}</span>
-        <button onClick={() => void window.api.acceso.salir().then(revisar)}>Salir</button>
+        <p className="rotulo">{acceso.tienda ?? 'Mi Tiendita'}</p>
+        <div className="toldo" aria-hidden="true" />
+        {(sesion.rol === 'dueno' ? DIARIAS : DEL_CAJERO).map(boton)}
+        {sesion.rol === 'dueno' && (
+          <div role="group" aria-label="Ajustes" className="ajustes">
+            {AJUSTES.map(boton)}
+          </div>
+        )}
+        <div className="sesion">
+          <strong>{sesion.nombre}</strong>
+          <button onClick={() => void window.api.acceso.salir().then(revisar)}>Cambiar de usuario</button>
+        </div>
       </nav>
-      <main>
+      <main key={actual}>
         {actual === 'Caja' && <Caja sesion={sesion} ticket={ticket} setTicket={setTicket} />}
         {actual === 'Ventas' && <Ventas />}
         {actual === 'Productos' && <Productos />}
         {actual === 'Compras' && <Compras compra={compra} setCompra={setCompra} />}
         {actual === 'Reportes' && <Reportes />}
         {actual === 'Usuarios' && <Usuarios onCambio={() => void revisar()} />}
-        {actual === 'Ticket' && <ConfigurarTicket />}
+        {actual === 'Ticket e impresora' && <ConfigurarTicket onGuardado={() => void revisar()} />}
         {actual === 'Respaldo' && (
           <Respaldo
             onRestaurado={() => {
@@ -77,6 +90,6 @@ export function App() {
           />
         )}
       </main>
-    </>
+    </div>
   );
 }

@@ -28,7 +28,7 @@ export async function impresoras(ventana: BrowserWindow): Promise<string[]> {
 }
 
 export async function imprimir(ventana: BrowserWindow, config: ConfigTicket | null, venta: Venta, recibido?: number) {
-  if (!config) throw new Error('Falta configurar el ticket: el dueño lo hace en la pantalla Ticket');
+  if (!config?.impresora) throw new Error('Falta configurar el ticket: el dueño lo hace en Ticket e impresora');
   if (venta.cancelada) throw new Error('Esta venta está cancelada');
   if (recibido !== undefined && recibido < venta.total) throw new Error('Lo recibido no alcanza para el total');
   if (!(await impresoras(ventana)).includes(config.impresora)) {

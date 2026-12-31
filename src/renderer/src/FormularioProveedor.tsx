@@ -53,6 +53,7 @@ export function FormularioProveedor({ proveedor, onCerrar }: Props) {
       <label>
         Cada cuántos días le compras
         <input inputMode="numeric" value={entrePedidos} onChange={(e) => setEntrePedidos(e.target.value)} />
+        <small>Con estos días, Reportes te avisa cuándo pedir y cuánto.</small>
       </label>
       {error && <p role="alert">{error}</p>}
       <div className="acciones">

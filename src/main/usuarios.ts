@@ -25,7 +25,7 @@ export function sesionDe(db: Base, id: number): Sesion | null {
 
 const duenos = (db: Base) => filas(db).filter((f) => f.activo && f.rol === 'dueno' && f.pin);
 
-export function estado(db: Base): Omit<EstadoAcceso, 'sesion'> {
+export function estado(db: Base): Pick<EstadoAcceso, 'configurado' | 'usuarios'> {
   return {
     configurado: duenos(db).length > 0,
     usuarios: filas(db)
