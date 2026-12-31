@@ -9,7 +9,8 @@ export function moverStock(
   piezas: number,
   referencia: string | null,
 ) {
-  db.prepare('update productos set stock = stock + ? where id = ?').run(piezas, productoId);
+  // Sumar decimales deja restos como -0.0000000000000001, que se verían como stock negativo
+  db.prepare('update productos set stock = round(stock + ?, 6) where id = ?').run(piezas, productoId);
   db.prepare('insert into movimientos (producto_id, tipo, cantidad, referencia) values (?, ?, ?, ?)').run(
     productoId,
     tipo,

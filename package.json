@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "electron-vite dev",
     "prueba": "electron-vite dev -- --user-data-dir=datos-de-prueba",
+    "simulacion": "electron-vite dev -- --user-data-dir=datos-de-prueba/simulacion",
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "instalador": "electron-vite build && electron-builder --win",
