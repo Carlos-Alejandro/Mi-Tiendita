@@ -1,8 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import type { Venta } from '../../compartido/caja';
 import { formatoPesos } from '../../compartido/dinero';
-import { fechaLocal } from '../../compartido/fecha';
+import { diaLocal, horaLocal } from '../../compartido/fecha';
+import { unidadDe } from '../../compartido/producto';
 import { CancelarVenta } from './CancelarVenta';
+
+/** 250 g, 1.5 kg o 3; "Pieza" se omite porque es lo normal */
+function cuanto({ cantidad, presentacion }: Venta['articulos'][number]) {
+  if (unidadDe(presentacion) === 'kilo') return cantidad < 1 ? `${Math.round(cantidad * 1000)} g` : `${cantidad} kg`;
+  return /^pieza$/i.test(presentacion.trim()) ? `${cantidad}` : `${cantidad} ${presentacion}`;
+}
 
 export function Ventas() {
   const [ventas, setVentas] = useState<Venta[]>();
@@ -45,13 +52,12 @@ export function Ventas() {
       {error && <p role="alert">{error}</p>}
       {ventas?.length === 0 && <p>Todavía no hay ventas.</p>}
       {!!ventas?.length && (
-        <table>
+        <table className="ventas">
           <thead>
             <tr>
-              <th>Fecha</th>
+              <th>Hora</th>
               <th>Productos</th>
               <th>Cobró</th>
-              <th>Pago</th>
               <th className="num">Total</th>
               <th>
                 <span className="oculto">Acciones</span>
@@ -59,33 +65,51 @@ export function Ventas() {
             </tr>
           </thead>
           <tbody>
-            {ventas.map((v) => (
-              <tr key={v.id} className={v.cancelada ? 'inactivo' : undefined}>
-                <td className="fecha">{fechaLocal(v.creadaEn)}</td>
-                <td>
-                  {v.articulos.map((a, i) => (
-                    <div key={i}>
-                      {a.cantidad} × {a.nombre} ({a.presentacion})
-                    </div>
-                  ))}
-                </td>
-                <td>{v.cajero}</td>
-                <td className="metodo">{v.metodoPago}</td>
-                <td className="num">{formatoPesos(v.total)}</td>
-                <td>
-                  {v.cancelada ? (
-                    'Cancelada'
-                  ) : (
-                    <div className="acciones-fila">
-                      <button disabled={imprimiendo} onClick={() => void imprimir(v.id)}>
-                        Imprimir ticket
-                      </button>
-                      <button onClick={() => setCancelando(v)}>Cancelar venta</button>
-                    </div>
+            {ventas.map((v, i) => {
+              const dia = diaLocal(v.creadaEn);
+              const previa = ventas[i - 1];
+              const anterior = previa && diaLocal(previa.creadaEn);
+              return (
+                <Fragment key={v.id}>
+                  {dia !== anterior && (
+                    <tr className="dia">
+                      <th scope="rowgroup" colSpan={5}>
+                        {dia}
+                      </th>
+                    </tr>
                   )}
-                </td>
-              </tr>
-            ))}
+                  <tr className={v.cancelada ? 'inactivo' : undefined}>
+                    <td className="hora">{horaLocal(v.creadaEn)}</td>
+                    <td>
+                      <ul className="articulos">
+                        {v.articulos.map((a, n) => (
+                          <li key={n}>
+                            <strong>{cuanto(a)}</strong> {a.nombre}
+                          </li>
+                        ))}
+                      </ul>
+                    </td>
+                    <td>{v.cajero}</td>
+                    <td className="num">
+                      <strong>{formatoPesos(v.total)}</strong>
+                      <small className="metodo">{v.metodoPago}</small>
+                    </td>
+                    <td>
+                      {v.cancelada ? (
+                        'Cancelada'
+                      ) : (
+                        <div className="acciones-fila">
+                          <button disabled={imprimiendo} onClick={() => void imprimir(v.id)}>
+                            Imprimir ticket
+                          </button>
+                          <button onClick={() => setCancelando(v)}>Cancelar venta</button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}

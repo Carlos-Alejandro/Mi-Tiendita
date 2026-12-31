@@ -125,6 +125,13 @@ th { font-size: 0.875rem; color: var(--tenue); }
 .acciones-fila button { padding: 8px 12px; white-space: nowrap; }
 .metodo { text-transform: capitalize; }
 td.fecha { min-width: 126px; }
+.ventas td { vertical-align: top; }
+.ventas td:not(:last-child) { padding-top: 21px; padding-bottom: 21px; }
+.ventas .hora { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ventas td:last-child { width: 1px; }
+.ventas .inactivo td:last-child { padding-top: 21px; }
+.dia th { padding: 22px 12px 8px; background: var(--piso); font-size: 1.0625rem; color: var(--tinta); }
+.articulos { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .oculto { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 20px; }
 dt { color: var(--tenue); }
