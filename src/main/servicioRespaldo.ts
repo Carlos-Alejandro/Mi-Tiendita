@@ -1,5 +1,5 @@
 import { dialog, type BrowserWindow, type OpenDialogOptions } from 'electron';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { EstadoRespaldo } from '../compartido/api.ts';
 import { abrirBase, type Base } from './base.ts';
@@ -125,6 +125,15 @@ export function crearServicioRespaldo({ carpetaDatos, rutaBase, base, cambiarBas
     return true;
   }
 
+  /** Los productos no se borran: restaurar esta copia es la forma de deshacer una importación. Devuelve su ruta. */
+  async function antesDeImportar(): Promise<string> {
+    const c = carpeta();
+    if (c && existsSync(c)) return respaldar(base(), c);
+    const propia = join(carpetaDatos, 'antes-de-importar');
+    mkdirSync(propia, { recursive: true });
+    return respaldar(base(), propia);
+  }
+
   const carpetaPrevias = join(carpetaDatos, 'antes-de-restaurar');
 
   async function elegir(opciones: OpenDialogOptions) {
@@ -132,7 +141,7 @@ export function crearServicioRespaldo({ carpetaDatos, rutaBase, base, cambiarBas
     return r.canceled ? null : (r.filePaths[0] ?? null);
   }
 
-  return { estado, diario, elegirCarpeta, ahora, restaurar };
+  return { estado, diario, elegirCarpeta, ahora, restaurar, antesDeImportar };
 }
 
 const fechaLarga = new Intl.DateTimeFormat('es-MX', { dateStyle: 'long', timeStyle: 'short' });

@@ -1,13 +1,17 @@
 import { app, BrowserWindow, dialog, ipcMain } from 'electron';
-import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { z } from 'zod';
 import type { Respuesta } from '../compartido/api.ts';
+import { TITULOS } from '../compartido/importacion.ts';
 import { PedidoTicket } from '../compartido/impresion.ts';
 import type { Producto } from '../compartido/producto.ts';
 import { Pin, type Sesion } from '../compartido/usuario.ts';
 import { abrirBase } from './base.ts';
 import * as caja from './caja.ts';
 import * as compras from './compras.ts';
+import { escribirExcel, leerExcel } from './excel.ts';
+import * as importar from './importar.ts';
 import * as impresion from './impresion.ts';
 import * as inventario from './inventario.ts';
 import * as productos from './productos.ts';
@@ -174,6 +178,37 @@ async function iniciar() {
     // Los usuarios y sus PIN también vienen del respaldo: hay que entrar de nuevo
     if (restaurado) sesionId = null;
     return restaurado;
+  });
+
+  const EXCEL = [{ name: 'Libro de Excel', extensions: ['xlsx'] }];
+  // Se importa exactamente lo que se revisó, aunque el archivo cambie entre tanto
+  let revisadas: ReturnType<typeof leerExcel> | null = null;
+  atender('importacion:plantilla', 'dueno', async () => {
+    const r = await dialog.showSaveDialog(ventana, { defaultPath: 'Productos.xlsx', filters: EXCEL });
+    if (r.canceled) return null;
+    writeFileSync(r.filePath, escribirExcel([TITULOS]));
+    return basename(r.filePath);
+  });
+  atender('importacion:revisar', 'dueno', async () => {
+    const r = await dialog.showOpenDialog(ventana, {
+      title: 'Elige el Excel con tus productos',
+      filters: EXCEL,
+      properties: ['openFile'],
+    });
+    const [ruta] = r.filePaths;
+    if (r.canceled || !ruta) return null;
+    revisadas = null;
+    const filas = leerExcel(readFileSync(ruta));
+    const revision = importar.revisar(base, filas);
+    revisadas = filas;
+    return { archivo: basename(ruta), ...revision };
+  });
+  atender('importacion:importar', 'dueno', async () => {
+    if (!revisadas) throw new Error('Primero elige el archivo');
+    const filas = revisadas;
+    revisadas = null;
+    const copia = await respaldo.antesDeImportar();
+    return { importados: importar.importar(base, filas), copia };
   });
 
   await respaldo.diario();

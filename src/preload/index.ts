@@ -58,6 +58,11 @@ const api: Api = {
   reportes: {
     productos: () => pedir('reportes:productos'),
   },
+  importacion: {
+    plantilla: () => pedir('importacion:plantilla'),
+    revisar: () => pedir('importacion:revisar'),
+    importar: () => pedir('importacion:importar'),
+  },
   respaldo: {
     estado: () => pedir('respaldo:estado'),
     elegirCarpeta: () => pedir('respaldo:elegirCarpeta'),

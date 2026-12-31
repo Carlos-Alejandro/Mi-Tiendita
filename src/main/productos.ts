@@ -120,13 +120,21 @@ function actualizar(db: Base, id: number, d: Datos): number {
   return id;
 }
 
-/** Código EAN-13 que empieza con 2 (uso interno) para lo que no trae código, como pan o granel. */
-export function codigoInterno(db: Base, usados: string[] = []): string {
+/** Última cifra de un EAN-13, calculada con las 12 anteriores */
+export function digitoVerificador(doce: string): string {
+  const suma = [...doce].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
+  return String((10 - (suma % 10)) % 10);
+}
+
+/** Códigos EAN-13 libres que empiezan con 2 (uso interno) para lo que no trae código, como pan o granel. */
+export function* codigosInternos(db: Base, ocupado: (codigo: string) => boolean): Generator<string, never> {
   const existe = db.prepare('select 1 from presentaciones where codigo = ?');
   for (let n = 1; ; n++) {
     const base = '2' + String(n).padStart(11, '0');
-    const suma = [...base].reduce((s, c, i) => s + Number(c) * (i % 2 ? 3 : 1), 0);
-    const codigo = base + ((10 - (suma % 10)) % 10);
-    if (!usados.includes(codigo) && !existe.get(codigo)) return codigo;
+    const codigo = base + digitoVerificador(base);
+    if (!ocupado(codigo) && !existe.get(codigo)) yield codigo;
   }
 }
+
+export const codigoInterno = (db: Base, usados: string[] = []): string =>
+  codigosInternos(db, (c) => usados.includes(c)).next().value;

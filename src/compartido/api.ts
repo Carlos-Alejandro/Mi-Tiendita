@@ -1,5 +1,6 @@
 import type { Corte, CorteCerrado, DatosRetiro, Ticket, Venta } from './caja';
 import type { Compra, DatosAjuste, DatosCompra, DatosProveedor, Movimiento, Proveedor } from './compras';
+import type { Importacion, Revision } from './importacion';
 import type { ConfigTicket, PedidoTicket } from './impresion';
 import type { DatosProducto, Producto } from './producto';
 import type { Reporte } from './reportes';
@@ -69,6 +70,14 @@ export type Api = {
   };
   reportes: {
     productos: () => Promise<Reporte>;
+  };
+  importacion: {
+    /** Nombre del archivo guardado, o null si se canceló */
+    plantilla: () => Promise<string | null>;
+    /** Pide el archivo y lo revisa sin guardar nada; null si se canceló */
+    revisar: () => Promise<Revision | null>;
+    /** Guarda lo que se revisó, después de respaldar la base */
+    importar: () => Promise<Importacion>;
   };
   respaldo: {
     estado: () => Promise<EstadoRespaldo>;

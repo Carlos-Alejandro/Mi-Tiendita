@@ -5,5 +5,7 @@ dist/
 
 # La base de la tienda y sus respaldos nunca van a Git
 *.db
+/datos-de-prueba/
+*.xlsx
 *.db-shm
 *.db-wal

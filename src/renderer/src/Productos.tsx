@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatoPesos } from '../../compartido/dinero';
 import type { Producto } from '../../compartido/producto';
 import { sinAcentos } from '../../compartido/texto';
 import { AjusteStock } from './AjusteStock';
 import { CampoEscaner } from './CampoEscaner';
 import { FormularioProducto } from './FormularioProducto';
+import { ImportarProductos } from './ImportarProductos';
+
+/** Con miles de productos, dibujar toda la lista traba cada tecla */
+const MAXIMO = 100;
 
 type Edicion = { producto?: Producto; codigo?: string };
 
@@ -12,6 +16,7 @@ export function Productos() {
   const [productos, setProductos] = useState<Producto[]>();
   const [edicion, setEdicion] = useState<Edicion>();
   const [ajustando, setAjustando] = useState<Producto>();
+  const [importando, setImportando] = useState(false);
   const [filtro, setFiltro] = useState('');
   const [error, setError] = useState('');
 
@@ -21,10 +26,15 @@ export function Productos() {
   );
   useEffect(() => void cargar(), [cargar]);
 
-  const buscado = sinAcentos(filtro.trim());
-  const visibles = productos?.filter((p) =>
-    sinAcentos([p.nombre, p.marca, p.categoria, ...p.presentaciones.map((pr) => pr.codigo)].join(' ')).includes(buscado),
+  const textos = useMemo(
+    () =>
+      productos?.map((p) =>
+        sinAcentos([p.nombre, p.marca, p.categoria, ...p.presentaciones.map((pr) => pr.codigo)].join(' ')),
+      ),
+    [productos],
   );
+  const palabras = sinAcentos(filtro.trim()).split(/\s+/);
+  const visibles = productos?.filter((_, i) => palabras.every((p) => textos![i]!.includes(p)));
 
   /** Enter en el buscador: abre lo escaneado, o lo registra si es nuevo */
   function abrir(codigo: string) {
@@ -53,6 +63,17 @@ export function Productos() {
     );
   }
 
+  if (importando) {
+    return (
+      <ImportarProductos
+        onCerrar={() => {
+          setImportando(false);
+          void cargar();
+        }}
+      />
+    );
+  }
+
   if (ajustando) {
     return (
       <AjusteStock
@@ -69,7 +90,12 @@ export function Productos() {
     <>
       <div className="encabezado">
         <h1>Productos</h1>
-        <button className="principal" onClick={() => setEdicion({})}>Agregar producto</button>
+        <div className="acciones-fila">
+          <button onClick={() => setImportando(true)}>Importar desde Excel</button>
+          <button className="principal" onClick={() => setEdicion({})}>
+            Agregar producto
+          </button>
+        </div>
       </div>
       <CampoEscaner
         indicacion="Escanea para abrir o registrar, o busca por nombre"
@@ -100,7 +126,7 @@ export function Productos() {
               </tr>
             </thead>
             <tbody>
-              {visibles?.map((p) => (
+              {visibles?.slice(0, MAXIMO).map((p) => (
                 <tr key={p.id} className={p.activo ? undefined : 'inactivo'}>
                   <td>
                     <button className="enlace" onClick={() => setEdicion({ producto: p })}>
@@ -131,6 +157,11 @@ export function Productos() {
               ))}
             </tbody>
           </table>
+          {visibles && visibles.length > MAXIMO && (
+            <p>
+              Se muestran {MAXIMO} de {visibles.length.toLocaleString('es-MX')}. Escribe el nombre o escanea para encontrar uno.
+            </p>
+          )}
           {visibles?.length === 0 && <p>Ningún producto coincide. Si es nuevo, escanéalo o usa Agregar producto.</p>}
         </>
       )}

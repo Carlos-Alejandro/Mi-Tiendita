@@ -6,6 +6,7 @@
   "main": "./out/main/index.js",
   "scripts": {
     "dev": "electron-vite dev",
+    "prueba": "electron-vite dev -- --user-data-dir=datos-de-prueba",
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "instalador": "electron-vite build && electron-builder --win",
