@@ -1,4 +1,5 @@
 import { importe, Ticket, type Venta } from '../compartido/caja.ts';
+import { noSeParte, unidadDe } from '../compartido/producto.ts';
 import type { Base } from './base.ts';
 import { turnoDe } from './caja.ts';
 import { moverStock } from './stock.ts';
@@ -9,6 +10,8 @@ type Precio = {
   factor: number;
   precioVenta: number;
   costo: number;
+  nombre: string;
+  presentacion: string;
 };
 
 export function cobrar(db: Base, entrada: unknown): { repetida: boolean; total: number } {
@@ -21,13 +24,15 @@ export function cobrar(db: Base, entrada: unknown): { repetida: boolean; total: 
     const turno = turnoDe(db);
     const buscar = db.prepare(
       `select pr.id as presentacionId, pr.producto_id as productoId, pr.factor,
-              pr.precio_venta as precioVenta, p.costo_promedio as costo
+              pr.precio_venta as precioVenta, p.costo_promedio as costo,
+              p.nombre, pr.nombre as presentacion
        from presentaciones pr join productos p on p.id = pr.producto_id
        where pr.codigo = ? and p.activo = 1`,
     );
     const items = t.renglones.map((r) => {
       const p = buscar.get(r.codigo) as Precio | undefined;
       if (!p) throw new Error(`El código ${r.codigo} no está registrado o está desactivado`);
+      if (unidadDe(p.presentacion) === 'pieza' && !Number.isInteger(r.cantidad)) throw new Error(noSeParte(p.nombre));
       return { ...p, cantidad: r.cantidad, importe: importe(p.precioVenta, r.cantidad) };
     });
     const total = items.reduce((s, i) => s + i.importe, 0);

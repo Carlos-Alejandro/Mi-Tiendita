@@ -155,6 +155,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .cantidad { display: flex; gap: 4px; }
 .cantidad button { flex: none; width: 44px; padding: 0; font-size: 1.25rem; }
 .cantidad input { width: 76px; text-align: center; }
+.cantidad select { width: 70px; padding: 0 6px; }
 .pago { position: sticky; top: 0; display: grid; gap: 14px; }
 .pago .principal { min-height: 60px; font: 600 1.4rem/1 var(--letrero); }
 .pago .opciones { gap: 6px; }
@@ -178,4 +179,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .caja { grid-template-columns: minmax(0, 1fr) 240px; gap: 18px; }
   .cartel strong { font-size: 2.4rem; }
   .cantidad input { width: 60px; }
+  .cantidad select { width: 60px; }
 }

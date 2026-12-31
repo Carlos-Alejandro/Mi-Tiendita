@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { aCentavos } from '../compartido/dinero.ts';
 import type { RenglonConProblema, Revision } from '../compartido/importacion.ts';
-import { DatosProducto } from '../compartido/producto.ts';
+import { DatosProducto, noSeParte, stockEntero } from '../compartido/producto.ts';
 import { sinAcentos } from '../compartido/texto.ts';
 import type { Base } from './base.ts';
 import type { Celda, leerExcel } from './excel.ts';
@@ -73,6 +73,7 @@ function leerUnidad(celda: Celda | undefined) {
   const t = clave(limpio(celda));
   if (/^(|piezas?|pzas?\.?|pz\.?|unidad)$/.test(t)) return 'Pieza';
   if (/^(kilos?|kilogramos?|kgs?\.?)$/.test(t)) return 'Kilo';
+  if (/^(gramos?|grs?\.?|g)$/.test(t)) throw new Error('Pon Kilo, con costo y precio por kilo; en la caja se pueden escribir gramos');
   throw new Error(`"Se vende por" debe decir Pieza o Kilo, no "${limpio(celda)}"`);
 }
 
@@ -110,6 +111,7 @@ function analizar(db: Base, filas: Fila[]) {
           { codigo: codigo ?? 'pendiente', nombre: unidad, factor: 1, precioVenta: leerPesos(celda('precio'), 'precio', 2) },
         ],
       });
+      if (stockEntero(datos.presentaciones) && !Number.isInteger(datos.stockInicial)) throw new Error(noSeParte(nombre));
       const definitivo = datos.presentaciones[0]!.codigo;
       const marca = codigo ? `codigo ${definitivo}` : `nombre ${clave(nombre)}`;
       const antes = vistos.get(marca);

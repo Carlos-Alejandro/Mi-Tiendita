@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Movimiento } from '../../compartido/compras';
-import type { Producto } from '../../compartido/producto';
+import { UNIDADES, unidadStock, type Producto } from '../../compartido/producto';
 import { fechaLocal } from '../../compartido/fecha';
 
 const TIPOS: Record<Movimiento['tipo'], string> = {
@@ -14,6 +14,7 @@ const TIPOS: Record<Movimiento['tipo'], string> = {
 const redondear = (n: number) => Number(n.toFixed(3));
 
 export function AjusteStock({ producto, onCerrar }: { producto: Producto; onCerrar: () => void }) {
+  const unidades = UNIDADES[unidadStock(producto.presentaciones)].varios;
   const [stock, setStock] = useState(producto.stock);
   const [tipo, setTipo] = useState<'merma' | 'conteo'>('conteo');
   const [texto, setTexto] = useState('');
@@ -67,7 +68,7 @@ export function AjusteStock({ producto, onCerrar }: { producto: Producto; onCerr
       >
         <h1>Ajustar stock de {producto.nombre}</h1>
         <p className="dato">
-          La app tiene registrado <strong>{redondear(stock)}</strong>
+          La app tiene registrado <strong>{redondear(stock)}</strong> {unidades}
         </p>
         <div role="group" aria-label="Qué pasó" className="opciones">
           <button type="button" aria-pressed={tipo === 'conteo'} onClick={() => setTipo('conteo')}>
@@ -78,7 +79,7 @@ export function AjusteStock({ producto, onCerrar }: { producto: Producto; onCerr
           </button>
         </div>
         <label className="separado">
-          {tipo === 'conteo' ? '¿Cuánto contaste? (piezas o kilos)' : '¿Cuánto se perdió? (piezas o kilos)'}
+          {tipo === 'conteo' ? `¿Cuánto contaste? (${unidades})` : `¿Cuánto se perdió? (${unidades})`}
           <input
             inputMode="decimal"
             value={texto}

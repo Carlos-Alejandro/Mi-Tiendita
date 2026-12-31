@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Compra, Proveedor } from '../../compartido/compras';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
+import { noSeParte, unidadDe } from '../../compartido/producto';
 import { CampoBuscador, useBuscador } from './Buscador';
 import { CampoNumero } from './CampoNumero';
 import { agregarACompra, compraVacia, type CompraAbierta, type RenglonCompra } from './compra';
@@ -17,7 +18,7 @@ export function Compras({ compra, setCompra }: Props) {
   const enviando = useRef(false);
   const [proveedores, setProveedores] = useState<Proveedor[]>([]);
   const [recientes, setRecientes] = useState<Compra[]>([]);
-  // Lo elegido por nombre suele ir por peso: el cursor pasa a su cantidad
+  // A qué cantidad pasa el cursor: lo elegido por nombre o lo que se pesa
   const [porPesar, setPorPesar] = useState<string>();
   const [codigoNuevo, setCodigoNuevo] = useState<string>();
   const [editando, setEditando] = useState<Proveedor | 'nuevo'>();
@@ -35,10 +36,10 @@ export function Compras({ compra, setCompra }: Props) {
       setError('');
     },
     onHallado: (producto, presentacionId, como) => {
-      const { codigo } = producto.presentaciones.find((p) => p.id === presentacionId)!;
+      const { codigo, nombre } = producto.presentaciones.find((p) => p.id === presentacionId)!;
       const esta = renglones.some((r) => r.codigo === codigo);
       if (como === 'codigo' || !esta) setCompra((c) => agregarACompra(c, producto, presentacionId));
-      setPorPesar(como === 'nombre' ? codigo : undefined);
+      setPorPesar(como === 'nombre' || unidadDe(nombre) !== 'pieza' ? codigo : undefined);
     },
     onNoExiste: setCodigoNuevo,
     onError: setError,
@@ -69,6 +70,7 @@ export function Compras({ compra, setCompra }: Props) {
       const cantidad = aCantidad(r.cantidad);
       const costo = aCentavos(r.costo, 4);
       if (!cantidad) return setError(`Escribe cuántas llegaron de "${r.nombre}"`);
+      if (unidadDe(r.presentacion) === 'pieza' && !Number.isInteger(cantidad)) return setError(noSeParte(r.nombre));
       if (costo === null) return setError(`Escribe en pesos cuánto costó "${r.nombre}"`);
       datos.push({ codigo: r.codigo, cantidad, costo });
     }

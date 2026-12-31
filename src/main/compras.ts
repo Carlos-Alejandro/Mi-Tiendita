@@ -1,4 +1,5 @@
 import { DatosCompra, DatosProveedor, type Compra, type Proveedor } from '../compartido/compras.ts';
+import { noSeParte, unidadDe } from '../compartido/producto.ts';
 import type { Base } from './base.ts';
 import { moverStock } from './stock.ts';
 
@@ -44,13 +45,17 @@ export function registrar(db: Base, entrada: unknown): { id: number } {
     const { lastInsertRowid } = db.prepare('insert into compras (proveedor_id) values (?)').run(d.proveedorId);
     const id = Number(lastInsertRowid);
     const buscar = db.prepare(
-      `select p.id, p.stock, p.costo_promedio as costo, pr.factor
+      `select p.id, p.stock, p.costo_promedio as costo, pr.factor,
+              p.nombre, pr.nombre as presentacion
        from presentaciones pr join productos p on p.id = pr.producto_id where pr.codigo = ?`,
     );
     for (const r of d.renglones) {
       // Se lee en cada renglón: la pieza y la caja del mismo producto pueden venir en la misma compra
-      const p = buscar.get(r.codigo) as { id: number; stock: number; costo: number; factor: number } | undefined;
+      const p = buscar.get(r.codigo) as
+        | { id: number; stock: number; costo: number; factor: number; nombre: string; presentacion: string }
+        | undefined;
       if (!p) throw new Error(`El código ${r.codigo} no está registrado`);
+      if (unidadDe(p.presentacion) === 'pieza' && !Number.isInteger(r.cantidad)) throw new Error(noSeParte(p.nombre));
       const piezas = r.cantidad * p.factor;
       const costo = r.costo / p.factor;
       db.prepare('insert into compra_items (compra_id, producto_id, cantidad, costo_unitario) values (?, ?, ?, ?)').run(

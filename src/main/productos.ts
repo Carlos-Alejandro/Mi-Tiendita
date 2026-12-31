@@ -1,7 +1,7 @@
 import type { Base } from './base.ts';
 import { normalizar } from '../compartido/codigo.ts';
 import { sinAcentos } from '../compartido/texto.ts';
-import { DatosProducto, type Presentacion, type Producto } from '../compartido/producto.ts';
+import { DatosProducto, noSeParte, stockEntero, type Presentacion, type Producto } from '../compartido/producto.ts';
 
 type Fila = Omit<Producto, 'activo' | 'presentaciones'> & { activo: number };
 
@@ -20,7 +20,7 @@ export function listar(db: Base): Producto[] {
   return filas.map((f) => ({ ...f, activo: f.activo === 1, presentaciones: porProducto.get(f.id) ?? [] }));
 }
 
-function obtener(db: Base, id: number): Producto | null {
+export function obtener(db: Base, id: number): Producto | null {
   const fila = db.prepare(`select ${COLUMNAS} from productos where id = ?`).get(id) as Fila | undefined;
   if (!fila) return null;
   const presentaciones = db
@@ -56,6 +56,8 @@ export function porNombre(db: Base, texto: string): Producto[] {
 
 export function guardar(db: Base, entrada: unknown): Producto {
   const datos = DatosProducto.parse(entrada);
+
+  if (stockEntero(datos.presentaciones) && !Number.isInteger(datos.stockInicial)) throw new Error(noSeParte(datos.nombre));
 
   return db.transaction(() => {
     const vistos = new Set<string>();

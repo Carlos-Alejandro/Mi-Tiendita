@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { Proveedor } from '../../compartido/compras';
 import { aCentavos, aTextoPesos, formatoPesos } from '../../compartido/dinero';
-import { esKilo, type Producto } from '../../compartido/producto';
+import { UNIDADES, unidadDe, type Producto, type Unidad } from '../../compartido/producto';
 
 type Renglon = { clave: number; id?: number; codigo: string; nombre: string; factor: string; precio: string };
 
@@ -12,6 +12,11 @@ type Props = {
   enCompra?: boolean;
   /** Recibe el producto guardado, o null si se canceló */
   onCerrar: (guardado: Producto | null) => void;
+};
+
+const FORMAS: Record<Unidad, { nombre: string; otra: string; ejemplo: string }> = {
+  pieza: { nombre: 'Pieza', otra: 'Caja', ejemplo: 'por caja o paquete, con otro código y otro precio' },
+  kilo: { nombre: 'Kilo', otra: 'Pieza', ejemplo: 'por pieza sin pesarla' },
 };
 
 const aNumero = (t: string) => (/^\d+(\.\d+)?$/.test(t.trim()) ? Number(t) : NaN);
@@ -123,9 +128,9 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
 
   const base = renglones.find((r) => r.clave === claveBase);
   const otras = renglones.filter((r) => r !== base);
-  const kilo = !!base && esKilo(base.nombre);
-  const unidad = kilo ? 'kilo' : 'pieza';
-  const unidades = kilo ? 'kilos' : 'piezas';
+  const tipo = base ? unidadDe(base.nombre) : 'pieza';
+  const { uno: unidad, varios: unidades } = UNIDADES[tipo];
+  const cuantos = tipo === 'pieza' ? 'cuántas' : 'cuántos';
 
   /** Lo que deja vender uno, en cuanto hay costo y precio */
   function ganancia(r: Renglon) {
@@ -190,14 +195,22 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
             ¿Cómo lo vendes?
           </span>
           <div role="group" aria-labelledby="como-se-vende" className="opciones">
-            <button type="button" aria-pressed={!kilo} onClick={() => kilo && cambiar(base.clave, { nombre: 'Pieza' })}>
-              Por pieza
-            </button>
-            <button type="button" aria-pressed={kilo} onClick={() => !kilo && cambiar(base.clave, { nombre: 'Kilo' })}>
-              Por kilo
-            </button>
+            {(Object.keys(FORMAS) as Unidad[]).map((u) => (
+              <button
+                key={u}
+                type="button"
+                aria-pressed={u === tipo}
+                onClick={() => u !== tipo && cambiar(base.clave, { nombre: FORMAS[u].nombre })}
+              >
+                Por {u}
+              </button>
+            ))}
           </div>
-          {kilo && <small>En la caja escribes el peso: 0.300 son 300 gramos.</small>}
+          <small>
+            {tipo === 'kilo'
+              ? 'En la caja escribes el peso en kilos o en gramos.'
+              : 'Se cuenta entero. También las botellas y bolsas cerradas; pon su tamaño en el nombre.'}
+          </small>
         </div>
       )}
 
@@ -216,7 +229,7 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
         )}
         {!producto && !enCompra && (
           <label>
-            Stock: {kilo ? 'cuántos' : 'cuántas'} {unidades} tienes hoy
+            Stock: {cuantos} {unidades} tienes hoy
             <input inputMode="decimal" value={stock} onChange={(e) => setStock(e.target.value)} />
             <small>Cuenta lo que hay en la tienda. Si no hay, escribe 0.</small>
           </label>
@@ -231,9 +244,7 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
 
       <h2>¿También lo vendes de otra forma?</h2>
       <p>
-        {kilo
-          ? 'Por ejemplo, por pieza sin pesarla. Usa el mismo stock.'
-          : 'Por ejemplo, por caja o paquete, con otro código y otro precio. Usa el mismo stock.'}
+        Por ejemplo, {FORMAS[tipo].ejemplo}. Usa el mismo stock.
       </p>
       {otras.map((r) => {
         const nombreForma = r.nombre.trim().toLowerCase() || 'unidad';
@@ -247,7 +258,7 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
               <input value={r.nombre} onChange={(e) => cambiar(r.clave, { nombre: e.target.value })} />
             </label>
             <label>
-              {kilo ? `¿Cuántos kilos pesa 1 ${nombreForma}?` : `¿Cuántas piezas trae 1 ${nombreForma}?`}
+              ¿{cuantos === 'cuántas' ? 'Cuántas' : 'Cuántos'} {unidades} {tipo === 'kilo' ? 'pesa' : 'trae'} 1 {nombreForma}?
               <input inputMode="decimal" value={r.factor} onChange={(e) => cambiar(r.clave, { factor: e.target.value })} />
               {factor > 0 && (
                 <small>
@@ -273,7 +284,7 @@ export function FormularioProducto({ producto, codigoInicial, enCompra, onCerrar
         onClick={() =>
           setRenglones((rs) => [
             ...rs,
-            { clave: siguiente.current--, codigo: '', nombre: kilo ? 'Pieza' : 'Caja', factor: '', precio: '' },
+            { clave: siguiente.current--, codigo: '', nombre: FORMAS[tipo].otra, factor: '', precio: '' },
           ])
         }
       >

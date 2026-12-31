@@ -58,5 +58,24 @@ export type Producto = {
   presentaciones: Presentacion[];
 };
 
-/** Lo que va por peso se reconoce por el nombre de su presentación */
-export const esKilo = (presentacion: string) => /^kilo/i.test(presentacion.trim());
+export type Unidad = 'pieza' | 'kilo';
+
+export const UNIDADES = {
+  pieza: { uno: 'pieza', varios: 'piezas' },
+  kilo: { uno: 'kilo', varios: 'kilos' },
+} as const;
+
+/** La unidad se reconoce por el nombre de la presentación. Caja, paquete o cualquier otro se cuenta entero, como la pieza. */
+export const unidadDe = (presentacion: string): Unidad => (/^kilo/i.test(presentacion.trim()) ? 'kilo' : 'pieza');
+
+type Forma = Pick<Presentacion, 'nombre' | 'factor'>;
+
+/** En qué se cuenta el stock del producto */
+export const unidadStock = (formas: Forma[]): Unidad =>
+  formas.some((f) => f.factor === 1 && unidadDe(f.nombre) === 'kilo') ? 'kilo' : 'pieza';
+
+/** Si algo se vende suelto (0.05 de una cajetilla), su stock sí puede llevar fracciones */
+export const stockEntero = (formas: Forma[]) =>
+  formas.every((f) => unidadDe(f.nombre) === 'pieza' && Number.isInteger(f.factor));
+
+export const noSeParte = (nombre: string) => `"${nombre}" se cuenta entero: escribe una cantidad como 1 o 2`;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatoPesos } from '../../compartido/dinero';
-import type { Producto } from '../../compartido/producto';
+import { unidadStock, type Producto } from '../../compartido/producto';
 import { sinAcentos } from '../../compartido/texto';
 import { AjusteStock } from './AjusteStock';
 import { CampoEscaner } from './CampoEscaner';
@@ -9,6 +9,10 @@ import { ImportarProductos } from './ImportarProductos';
 
 /** Con miles de productos, dibujar toda la lista traba cada tecla */
 const MAXIMO = 100;
+
+/** Lo que se pesa lleva kg; las piezas van sin unidad */
+const existencia = ({ stock, presentaciones }: Producto) =>
+  `${Number(stock.toFixed(3))}${unidadStock(presentaciones) === 'kilo' ? ' kg' : ''}`;
 
 type Edicion = { producto?: Producto; codigo?: string };
 
@@ -137,7 +141,7 @@ export function Productos() {
                   </td>
                   <td>{p.categoria}</td>
                   <td className="num">
-                    {Number(p.stock.toFixed(3))}
+                    {existencia(p)}
                     {p.stock < 0 && <small className="descuadre">Vendiste más de lo registrado: cuéntalo</small>}
                   </td>
                   <td className="num">{formatoPesos(p.costo)}</td>
