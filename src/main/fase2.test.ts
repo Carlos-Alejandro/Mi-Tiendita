@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import type { Ticket } from '../compartido/caja.ts';
 import { abrirBase, type Base } from './base.ts';
-import { abrirTurno, anularRetiro, cerrarTurno, retirar, turnoAbierto } from './caja.ts';
+import { abrirTurno, anularRetiro, cerrarTurno, retirar, turnoAbierto, turnosCerrados } from './caja.ts';
 import { guardar as guardarUsuario } from './usuarios.ts';
 import { MIGRACIONES } from './esquema.ts';
 import { buscar, guardar } from './productos.ts';
@@ -127,6 +127,26 @@ test('un retiro baja el efectivo esperado y anularlo lo regresa', () => {
   assert.throws(() => anularRetiro(db, retiros[0]!.id), /ya no se puede anular/);
   assert.equal(cerrarTurno(db, 18800).esperado, 18800);
   assert.equal(db.prepare('select esperado from cortes').pluck().get(), 18800);
+});
+
+test('un turno cerrado conserva sus cifras aunque después se cancele una venta suya', () => {
+  const t = ticket();
+  const { total } = cobrar(db, t);
+  retirar(db, { monto: 1000, motivo: 'Hielo' });
+  const { esperado, fondo } = turnoAbierto(db)!;
+  assert.deepEqual(turnosCerrados(db), []);
+  cerrarTurno(db, esperado - 500);
+  abrirTurno(db, { usuarioId: 1, fondo: 100000 });
+  cancelar(db, t.id);
+
+  const [cerrado, ...otros] = turnosCerrados(db);
+  assert.equal(otros.length, 0);
+  assert.deepEqual(
+    [cerrado!.fondo, cerrado!.ventas.efectivo, cerrado!.retirado, cerrado!.esperado, cerrado!.contado],
+    [fondo, total, 1000, esperado, esperado - 500],
+  );
+  assert.equal(cerrado!.retiros[0]!.motivo, 'Hielo');
+  assert.ok(cerrado!.cerradoEn);
 });
 
 test('un retiro exige turno, cantidad y motivo, y no cambia un turno cerrado', () => {

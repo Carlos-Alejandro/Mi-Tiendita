@@ -49,6 +49,8 @@ export type Corte = {
 
 export type CorteCerrado = Corte & { contado: number };
 
+export type TurnoCerrado = CorteCerrado & { cerradoEn: string };
+
 export type Venta = {
   id: string;
   total: number;

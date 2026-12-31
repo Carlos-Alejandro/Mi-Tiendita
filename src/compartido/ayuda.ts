@@ -118,7 +118,7 @@ export const AYUDA = [
           'Pulsa Contar otra vez y cuenta todo, también el efectivo con el que empezaste.',
           'En Ventas, revisa si un pago con tarjeta o transferencia quedó como efectivo.',
           'Recuerda si salió dinero del cajón sin anotarlo en Retirar efectivo.',
-          'Si no lo encuentras, cierra el turno: la diferencia queda guardada. No pongas ni saques dinero para que cuadre.',
+          'Si no lo encuentras, cierra el turno: la diferencia queda guardada y el dueño la verá. No pongas ni saques dinero para que cuadre.',
         ],
       },
       {

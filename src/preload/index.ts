@@ -32,6 +32,7 @@ const api: Api = {
     cerrar: (contado) => pedir('caja:cerrar', contado),
     retirar: (datos) => pedir('caja:retirar', datos),
     anularRetiro: (id) => pedir('caja:anularRetiro', id),
+    cerrados: () => pedir('caja:cerrados'),
   },
   ventas: {
     cobrar: (ticket) => pedir('ventas:cobrar', ticket),

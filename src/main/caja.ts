@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DatosRetiro, type Corte, type CorteCerrado, type Metodo, type Retiro } from '../compartido/caja.ts';
+import { DatosRetiro, type Corte, type CorteCerrado, type Metodo, type Retiro, type TurnoCerrado } from '../compartido/caja.ts';
 import type { Sesion } from '../compartido/usuario.ts';
 import type { Base } from './base.ts';
 
@@ -18,15 +18,25 @@ export function exigirTurnoPropio(db: Base, quien: Sesion) {
   if (turnoDe(db).usuarioId !== quien.id) throw new Error(`El turno abierto es de ${turnoAbierto(db)!.cajero}`);
 }
 
-export function turnoAbierto(db: Base): Corte | null {
-  const c = db
-    .prepare(
-      `select c.id, c.usuario_id as usuarioId, u.nombre as cajero, c.abierto_en as abiertoEn, c.fondo
-       from cortes c join usuarios u on u.id = c.usuario_id where c.cerrado_en is null`,
-    )
-    .get() as Omit<Corte, 'ventas' | 'retiros' | 'retirado' | 'esperado'> | undefined;
-  if (!c) return null;
+const CONSULTA = `
+  select c.id, c.usuario_id as usuarioId, u.nombre as cajero, c.abierto_en as abiertoEn, c.fondo,
+         c.cerrado_en as cerradoEn, c.contado
+  from cortes c join usuarios u on u.id = c.usuario_id`;
+type Fila = Pick<Corte, 'id' | 'usuarioId' | 'cajero' | 'abiertoEn' | 'fondo'>;
 
+export function turnoAbierto(db: Base): Corte | null {
+  const fila = db.prepare(`${CONSULTA} where c.cerrado_en is null`).get() as Fila | undefined;
+  if (!fila) return null;
+  return completar(db, fila);
+}
+
+/** Lo cancelado después de cerrar cuenta en otro turno, así que estas cifras ya no cambian. */
+export function turnosCerrados(db: Base): TurnoCerrado[] {
+  const filas = db.prepare(`${CONSULTA} where c.cerrado_en is not null order by c.id desc limit 100`).all();
+  return (filas as (Fila & Pick<TurnoCerrado, 'cerradoEn' | 'contado'>)[]).map((c) => completar(db, c));
+}
+
+function completar<T extends Fila>(db: Base, c: T): T & Corte {
   const filas = db
     .prepare(
       `select metodo_pago as metodo,

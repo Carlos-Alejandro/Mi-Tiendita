@@ -1,4 +1,4 @@
-import type { Corte, CorteCerrado, DatosRetiro, Ticket, Venta } from './caja';
+import type { Corte, CorteCerrado, DatosRetiro, Ticket, TurnoCerrado, Venta } from './caja';
 import type { Compra, DatosAjuste, DatosCompra, DatosProveedor, Movimiento, Proveedor } from './compras';
 import type { Importacion, Revision } from './importacion';
 import type { ConfigTicket, PedidoTicket } from './impresion';
@@ -44,6 +44,8 @@ export type Api = {
     /** Los retiros devuelven el turno ya actualizado */
     retirar: (datos: DatosRetiro & { pinDueno: string }) => Promise<Corte>;
     anularRetiro: (id: number) => Promise<Corte>;
+    /** Los 100 turnos cerrados más recientes */
+    cerrados: () => Promise<TurnoCerrado[]>;
   };
   ventas: {
     cobrar: (ticket: Ticket) => Promise<{ repetida: boolean; total: number }>;

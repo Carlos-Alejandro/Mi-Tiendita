@@ -24,12 +24,15 @@ import * as ventas from './ventas.ts';
 const UNA_HORA = 60 * 60 * 1000;
 
 function crearVentana() {
+  // Los recorridos automáticos la abren fuera de la pantalla y sin foco, para no estorbar a quien usa la PC
+  const enPrueba = !!process.env['TIENDITA_PRUEBA'];
   const ventana = new BrowserWindow({
     width: 1100,
     height: 720,
     minWidth: 960,
     minHeight: 600,
     autoHideMenuBar: true,
+    show: !enPrueba,
     webPreferences: {
       preload: join(import.meta.dirname, '../preload/index.cjs'),
       contextIsolation: true,
@@ -37,6 +40,11 @@ function crearVentana() {
       sandbox: true,
     },
   });
+
+  if (enPrueba) {
+    ventana.setPosition(-20000, 0);
+    ventana.showInactive();
+  }
 
   // electron-vite define esta variable solo en desarrollo
   const urlDesarrollo = process.env['ELECTRON_RENDERER_URL'];
@@ -126,6 +134,7 @@ async function iniciar() {
     usuarios.exigirPinDeDueno(base, pinDueno);
     return caja.retirar(base, retiro);
   });
+  atender('caja:cerrados', 'dueno', () => caja.turnosCerrados(base));
   atender('caja:anularRetiro', 'sesion', (id) => {
     caja.exigirTurnoPropio(base, quien());
     return caja.anularRetiro(base, id);

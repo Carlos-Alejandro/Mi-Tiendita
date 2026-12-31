@@ -11,11 +11,12 @@ import { Productos } from './Productos';
 import { Reportes } from './Reportes';
 import { Respaldo } from './Respaldo';
 import { ticketVacio } from './ticket';
+import { Turnos } from './Turnos';
 import { Usuarios } from './Usuarios';
 import { Ventas } from './Ventas';
 
 const DEL_CAJERO = ['Caja', 'Ventas'] as const;
-const DIARIAS = [...DEL_CAJERO, 'Productos', 'Compras', 'Reportes'] as const;
+const DIARIAS = [...DEL_CAJERO, 'Productos', 'Compras', 'Reportes', 'Turnos'] as const;
 const AJUSTES = ['Usuarios', 'Ticket e impresora', 'Respaldo'] as const;
 type Pantalla = (typeof DIARIAS)[number] | (typeof AJUSTES)[number];
 
@@ -92,7 +93,8 @@ export function App() {
           {actual === 'Productos' && <Productos />}
           {actual === 'Compras' && <Compras compra={compra} setCompra={setCompra} />}
           {actual === 'Reportes' && <Reportes />}
-          {actual === 'Usuarios' && <Usuarios onCambio={() => void revisar()} />}
+          {actual === 'Turnos' && <Turnos />}
+        {actual === 'Usuarios' && <Usuarios onCambio={() => void revisar()} />}
           {actual === 'Ticket e impresora' && <ConfigurarTicket onGuardado={() => void revisar()} />}
           {actual === 'Respaldo' && (
             <Respaldo

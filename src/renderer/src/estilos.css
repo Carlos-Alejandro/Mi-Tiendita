@@ -209,6 +209,16 @@ dd { margin: 0; overflow-wrap: anywhere; }
 .total { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 1.0625rem; }
 .total strong { font: 600 1.9rem/1.2 var(--letrero); font-variant-numeric: tabular-nums; }
 
+/* Turnos */
+.turnos :is(.num, td:last-child) { white-space: nowrap; }
+.turnos td:last-child { width: 1px; }
+.falta { color: var(--error); }
+.detalle td { padding: 14px 24px 12px; background: var(--piso); }
+.detalle .campos { grid-template-columns: 1fr 1fr; gap: 16px 48px; }
+.detalle :is(dl, p) { margin: 0; }
+.detalle strong + * { margin-top: 8px; }
+.detalle dl { align-content: start; }
+
 /* Compras */
 .compra td:nth-child(2) { width: 120px; }
 .compra td:nth-child(3) { width: 150px; }
@@ -222,4 +232,14 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .cartel strong { font-size: 2.4rem; }
   .cantidad input { width: 60px; }
   .catalogo thead th { top: -20px; }
+}
+
+/* En ventanas bajas el menú se junta para que Ayuda quede siempre a la vista */
+@media (max-height: 760px) {
+  nav .rotulo { padding: 12px 16px 10px; }
+  nav .toldo { margin-bottom: 6px; }
+  nav button { min-height: 36px; margin-block: 1px; padding-block: 4px; }
+  .ajustes { margin: 6px 0; padding-top: 6px; }
+  .sesion { padding: 6px 0; }
+  .sesion strong { margin-top: 4px; }
 }
