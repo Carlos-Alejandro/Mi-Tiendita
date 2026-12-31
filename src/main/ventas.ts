@@ -1,5 +1,6 @@
 import { importe, Ticket, type Venta } from '../compartido/caja.ts';
 import { noSeParte, unidadDe } from '../compartido/producto.ts';
+import { MAXIMO_KILOS, pesaDemasiado } from '../compartido/peso.ts';
 import type { Base } from './base.ts';
 import { turnoDe } from './caja.ts';
 import { moverStock } from './stock.ts';
@@ -33,6 +34,7 @@ export function cobrar(db: Base, entrada: unknown): { repetida: boolean; total: 
       const p = buscar.get(r.codigo) as Precio | undefined;
       if (!p) throw new Error(`El código ${r.codigo} no está registrado o está desactivado`);
       if (unidadDe(p.presentacion) === 'pieza' && !Number.isInteger(r.cantidad)) throw new Error(noSeParte(p.nombre));
+      if (unidadDe(p.presentacion) === 'kilo' && r.cantidad > MAXIMO_KILOS) throw new Error(pesaDemasiado(p.nombre));
       return { ...p, cantidad: r.cantidad, importe: importe(p.precioVenta, r.cantidad) };
     });
     const total = items.reduce((s, i) => s + i.importe, 0);

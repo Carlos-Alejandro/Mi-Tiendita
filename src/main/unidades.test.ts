@@ -40,6 +40,12 @@ test('una pieza o una caja no se venden ni se compran partidas', () => {
   assert.deepEqual([stock('10'), stock('20')], [18, 4.7]);
 });
 
+test('no se cobran más de 50 kilos de un producto', () => {
+  assert.throws(() => vender('20', 300), /pasa de 50 kilos/);
+  assert.equal(stock('20'), 5);
+  assert.equal(vender('20', 50).total, 80000);
+});
+
 test('los kilos aceptan fracciones', () => {
   assert.equal(vender('20', 0.3).total, 480);
   assert.equal(stock('20'), 4.7);
