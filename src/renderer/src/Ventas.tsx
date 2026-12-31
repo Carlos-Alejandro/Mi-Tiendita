@@ -3,6 +3,7 @@ import type { Venta } from '../../compartido/caja';
 import { formatoPesos } from '../../compartido/dinero';
 import { diaLocal, horaLocal } from '../../compartido/fecha';
 import { unidadDe } from '../../compartido/producto';
+import { Aviso } from './Ayuda';
 import { CancelarVenta } from './CancelarVenta';
 
 /** 250 g, 1.5 kg o 3; "Pieza" se omite porque es lo normal */
@@ -49,7 +50,7 @@ export function Ventas() {
   return (
     <>
       <h1>Ventas</h1>
-      {error && <p role="alert">{error}</p>}
+      <Aviso>{error}</Aviso>
       {ventas?.length === 0 && <p>Todavía no hay ventas.</p>}
       {!!ventas?.length && (
         <table className="ventas">

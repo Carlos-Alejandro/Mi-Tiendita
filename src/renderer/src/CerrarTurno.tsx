@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Corte } from '../../compartido/caja';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
 import { fechaLocal } from '../../compartido/fecha';
+import { BotonAyuda } from './Ayuda';
 
 export function CerrarTurno({ onVolver, onCerrado }: { onVolver: () => void; onCerrado: () => void }) {
   const [turno, setTurno] = useState<Corte | null>(null);
@@ -84,6 +85,7 @@ export function CerrarTurno({ onVolver, onCerrado }: { onVolver: () => void; onC
             {diferencia < 0 && `Faltan ${formatoPesos(-diferencia)}.`}
             {diferencia > 0 && `Sobran ${formatoPesos(diferencia)}.`}
           </p>
+          {diferencia !== 0 && <BotonAyuda tema="corte">¿Qué reviso?</BotonAyuda>}
           <dl className="cuentas">
             <dt>Ventas con tarjeta</dt>
             <dd>{formatoPesos(turno.ventas.tarjeta)}</dd>

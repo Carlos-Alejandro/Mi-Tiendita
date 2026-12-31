@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Venta } from '../../compartido/caja';
 import { formatoPesos } from '../../compartido/dinero';
+import { BotonAyuda } from './Ayuda';
 import { CampoPin } from './CampoPin';
 
 export function CancelarVenta({ venta, onCerrar }: { venta: Venta; onCerrar: (cancelada: boolean) => void }) {
@@ -42,6 +43,7 @@ export function CancelarVenta({ venta, onCerrar }: { venta: Venta; onCerrar: (ca
         }}
         autoFocus
       />
+      <BotonAyuda tema="cancelar">¿No está el dueño?</BotonAyuda>
       {error && <p role="alert">{error}</p>}
       <div className="acciones">
         <button type="submit" className="principal">

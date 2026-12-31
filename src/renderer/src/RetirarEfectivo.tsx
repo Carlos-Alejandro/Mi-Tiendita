@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import type { Corte } from '../../compartido/caja';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
 import { fechaLocal } from '../../compartido/fecha';
+import { BotonAyuda } from './Ayuda';
 import { CampoPin } from './CampoPin';
 
 type Props = { turno: Corte; onCambio: (turno: Corte) => void; onVolver: () => void };
@@ -72,6 +73,7 @@ export function RetirarEfectivo({ turno, onCambio, onVolver }: Props) {
           />
         </label>
         <CampoPin etiqueta="PIN del dueño" valor={pin} onCambio={setPin} />
+        <BotonAyuda tema="retiro">¿No está el dueño?</BotonAyuda>
         {error && <p role="alert">{error}</p>}
         {aviso && <p role="status">{aviso}</p>}
         <div className="acciones">

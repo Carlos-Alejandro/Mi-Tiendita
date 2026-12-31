@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { fechaLocal } from '../../compartido/fecha';
 import type { EstadoAcceso, Sesion } from '../../compartido/usuario';
+import { AbrirAyuda, Aviso } from './Ayuda';
 import { CampoPin } from './CampoPin';
 
 type Props = { estado: EstadoAcceso; aviso: string; onEntrar: (s: Sesion) => void };
 
 export function Acceso({ estado, aviso, onEntrar }: Props) {
+  const abrirAyuda = use(AbrirAyuda);
   return (
     <main className="acceso">
       <p className="rotulo">{estado.tienda ?? 'Mi Tiendita'}</p>
@@ -19,11 +21,14 @@ export function Acceso({ estado, aviso, onEntrar }: Props) {
         )}
       </div>
       {estado.configurado && (
-        <p className="turno">
-          {estado.turno
-            ? `Caja abierta por ${estado.turno.cajero} desde el ${fechaLocal(estado.turno.abiertoEn)}`
-            : 'La caja está cerrada. Entra para abrir turno.'}
-        </p>
+        <div className="turno">
+          <p>
+            {estado.turno
+              ? `Caja abierta por ${estado.turno.cajero} desde el ${fechaLocal(estado.turno.abiertoEn)}`
+              : 'La caja está cerrada. Entra para abrir turno.'}
+          </p>
+          <button onClick={() => abrirAyuda()}>Ayuda</button>
+        </div>
       )}
     </main>
   );
@@ -81,7 +86,7 @@ function Entrar({ usuarios, onEntrar }: FormularioProps) {
         }}
         autoFocus={!!elegido}
       />
-      {error && <p role="alert">{error}</p>}
+      <Aviso>{error}</Aviso>
       <div className="acciones">
         <button type="submit" className="principal">
           Entrar

@@ -2,6 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { Corte } from '../../compartido/caja';
 import type { Sesion } from '../../compartido/usuario';
 import { AbrirTurno } from './AbrirTurno';
+import { BotonAyuda } from './Ayuda';
 import { CerrarTurno } from './CerrarTurno';
 import { Cobro } from './Cobro';
 import { RetirarEfectivo } from './RetirarEfectivo';
@@ -43,7 +44,11 @@ export function Caja({ sesion, ticket, setTicket }: Props) {
             ? 'Para cobrar tú, primero hay que cerrarlo.'
             : `Para cobrar tú, ${turno.cajero} o el dueño deben cerrarlo.`}
         </p>
-        {sesion.rol === 'dueno' && <button onClick={() => setCerrando(true)}>Cerrar turno de {turno.cajero}</button>}
+        {sesion.rol === 'dueno' ? (
+          <button onClick={() => setCerrando(true)}>Cerrar turno de {turno.cajero}</button>
+        ) : (
+          <BotonAyuda tema="turno-ajeno">¿No está ninguno de los dos?</BotonAyuda>
+        )}
       </>
     );
   }

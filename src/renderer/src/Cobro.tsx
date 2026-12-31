@@ -5,6 +5,7 @@ import { aCentavos, formatoPesos } from '../../compartido/dinero';
 import { aKilos, cambiarUnidad, MAXIMO_KILOS, pesaDemasiado, sonGramos, unidadDudosa } from '../../compartido/peso';
 import type { Sesion } from '../../compartido/usuario';
 import { noSeParte, unidadDe, type Producto } from '../../compartido/producto';
+import { Aviso } from './Ayuda';
 import { CampoBuscador, useBuscador } from './Buscador';
 import { FormularioProducto } from './FormularioProducto';
 import { agregar, recordarUnidad, ticketVacio, type RenglonTicket, type TicketAbierto } from './ticket';
@@ -175,7 +176,7 @@ export function Cobro({ sesion, ticket, setTicket, onRetirar, onCerrarTurno }: P
       <div className="caja">
         <section aria-label="Ticket">
           <CampoBuscador buscador={buscador} />
-          {error && <p role="alert">{error}</p>}
+          <Aviso>{error}</Aviso>
           {renglones.length === 0 ? (
             <div className="vacio">
               <p>Escanea un producto para empezar.</p>
