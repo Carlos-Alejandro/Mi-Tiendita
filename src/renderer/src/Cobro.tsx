@@ -2,11 +2,12 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { importe, METODOS, type Metodo } from '../../compartido/caja';
 import { normalizar, pareceCodigo } from '../../compartido/codigo';
 import { aCentavos, formatoPesos } from '../../compartido/dinero';
+import { aKilos, cambiarUnidad, unidadDudosa } from '../../compartido/peso';
 import type { Sesion } from '../../compartido/usuario';
 import { noSeParte, unidadDe, type Producto } from '../../compartido/producto';
 import { CampoBuscador, useBuscador } from './Buscador';
 import { FormularioProducto } from './FormularioProducto';
-import { agregar, ticketVacio, type RenglonTicket, type TicketAbierto } from './ticket';
+import { agregar, recordarUnidad, ticketVacio, type RenglonTicket, type TicketAbierto } from './ticket';
 
 const NOMBRES: Record<Metodo, string> = { efectivo: 'Efectivo', tarjeta: 'Tarjeta', transferencia: 'Transferencia' };
 
@@ -77,14 +78,15 @@ export function Cobro({ sesion, ticket, setTicket, onRetirar, onCerrarTurno }: P
   const alMontar = useRef(actualizarPrecios);
   useEffect(() => void alMontar.current().catch((e: Error) => setError(e.message)), []);
 
-  const cambiarCantidad = (codigo: string, cantidad: number) => {
+  const cambiarCantidad = (codigo: string, cantidad: number, conEnter = true) => {
     setPorPesar(undefined);
     setError('');
     setTicket((t) => ({
       ...t,
       renglones: t.renglones.flatMap((r) => (r.codigo !== codigo ? [r] : cantidad > 0 ? [{ ...r, cantidad }] : [])),
     }));
-    buscador.enfocar();
+    // Al salir con Tab o clic, el cursor va a donde se eligió
+    if (conEnter) buscador.enfocar();
   };
 
   async function cobrar() {
@@ -201,14 +203,15 @@ export function Cobro({ sesion, ticket, setTicket, onRetirar, onCerrarTurno }: P
                       </td>
                       <td>
                         <Cantidad
-                          key={`${r.cantidad} ${r.enGramos} ${porPesar?.codigo === r.codigo && porPesar.vez}`}
-                          enfocar={porPesar?.codigo === r.codigo}
+                          foco={porPesar?.codigo === r.codigo ? porPesar.vez : 0}
                           renglon={r}
-                          onCambio={(n) => cambiarCantidad(r.codigo, n)}
-                          onUnidad={(enGramos) => {
+                          onCambio={(n, conEnter) => cambiarCantidad(r.codigo, n, conEnter)}
+                          onUnidad={(cantidad, enGramos) => {
+                            setError('');
+                            recordarUnidad(enGramos);
                             setTicket((t) => ({
                               ...t,
-                              renglones: t.renglones.map((x) => (x.codigo === r.codigo ? { ...x, enGramos } : x)),
+                              renglones: t.renglones.map((x) => (x.codigo === r.codigo ? { ...x, cantidad, enGramos } : x)),
                             }));
                             pesar(r.codigo);
                           }}
@@ -309,23 +312,40 @@ export function Cobro({ sesion, ticket, setTicket, onRetirar, onCerrarTurno }: P
 
 type CantidadProps = {
   renglon: RenglonTicket;
-  enfocar: boolean;
-  onCambio: (n: number) => void;
-  onUnidad: (enGramos: boolean) => void;
+  /** Cada número nuevo lleva el cursor aquí; 0 no lo mueve */
+  foco: number;
+  onCambio: (n: number, conEnter?: boolean) => void;
+  onUnidad: (kilos: number, enGramos: boolean) => void;
   onCodigo: (c: string) => void;
   onError: (mensaje: string) => void;
 };
 
 const faltaPeso = (r: RenglonTicket) => `Escribe cuánto pesa "${r.nombre}"`;
+const enPalabras = (kilos: number, enGramos: boolean) => {
+  const n = enGramos ? Math.round(kilos * 1000) : kilos;
+  return `${n.toLocaleString('es-MX', { maximumFractionDigits: 3 })} ${enGramos ? 'gramo' : 'kilo'}${n === 1 ? '' : 's'}`;
+};
 
 /** Lo que se cuenta lleva − y +; lo que se pesa, kilos o gramos. Se aplica con Enter o al salir del campo. */
-function Cantidad({ renglon, enfocar, onCambio, onUnidad, onCodigo, onError }: CantidadProps) {
-  const { cantidad, nombre, presentacion, enGramos } = renglon;
+function Cantidad({ renglon, foco, onCambio, onUnidad, onCodigo, onError }: CantidadProps) {
+  const { cantidad, nombre, presentacion } = renglon;
   const granel = unidadDe(presentacion) === 'kilo';
-  const escala = granel && enGramos ? 1000 : 1;
-  const actual = cantidad ? String(Number((cantidad * escala).toFixed(3))) : '';
+  const enGramos = granel && !!renglon.enGramos;
+  const actual = cantidad ? String(enGramos ? Math.round(cantidad * 1000) : cantidad) : '';
   const [texto, setTexto] = useState(actual);
+  const [visto, setVisto] = useState(actual);
+  const campo = useRef<HTMLInputElement>(null);
   const de = `${nombre}, ${presentacion}`;
+
+  if (visto !== actual) {
+    setVisto(actual);
+    setTexto(actual);
+  }
+  useEffect(() => {
+    if (!foco) return;
+    campo.current?.focus();
+    campo.current?.select();
+  }, [foco]);
 
   function aplicar(conEnter: boolean) {
     const t = texto.trim();
@@ -336,19 +356,20 @@ function Cantidad({ renglon, enfocar, onCambio, onUnidad, onCodigo, onError }: C
     setTexto(actual);
     if (pareceCodigo(t)) return conEnter && onCodigo(normalizar(t));
     if (!t) return;
-    const n = /^(\d+\.?\d*|\.\d+)$/.test(t) ? Number((Number(t) / escala).toFixed(3)) : NaN;
+    const n = aKilos(t, enGramos);
     if (!granel && !Number.isInteger(n)) return onError(noSeParte(nombre));
     if (!(n > 0 && n <= 9999)) return onError(`Revisa la cantidad de "${nombre}"`);
-    onCambio(n);
+    onCambio(n, conEnter);
   }
 
-  const campo = (
+  const entrada = (
     <input
+      ref={campo}
       inputMode="decimal"
       aria-label={`Cantidad de ${de}`}
+      placeholder={granel ? 'Peso' : undefined}
       value={texto}
       onChange={(e) => setTexto(e.target.value)}
-      autoFocus={enfocar}
       onFocus={(e) => e.target.select()}
       onBlur={() => aplicar(false)}
       onKeyDown={(e) => e.key === 'Enter' && aplicar(true)}
@@ -361,30 +382,52 @@ function Cantidad({ renglon, enfocar, onCambio, onUnidad, onCodigo, onError }: C
         <button aria-label={cantidad > 1 ? `Quitar uno de ${de}` : `Quitar ${de}, del ticket`} onClick={() => onCambio(cantidad - 1)}>
           −
         </button>
-        {campo}
+        {entrada}
         <button aria-label={`Agregar uno de ${de}`} onClick={() => onCambio(cantidad + 1)}>
           +
         </button>
       </div>
     );
   }
+
+  // Se calcula con lo que se va escribiendo, para notar el error antes de Enter
+  const kilos = pareceCodigo(texto) ? NaN : aKilos(texto, enGramos);
+  const dudosa = Number(texto) > 0 && unidadDudosa(kilos, enGramos);
+  const elegir = (aGramos: boolean) => {
+    const n = cambiarUnidad(texto, aGramos);
+    onUnidad(n > 0 && n <= 9999 ? n : cantidad, aGramos);
+  };
   return (
     <>
       <div className="cantidad">
-        {campo}
-        <select aria-label={`Unidad de ${de}`} value={enGramos ? 'g' : 'kg'} onChange={(e) => onUnidad(e.target.value === 'g')}>
-          <option>kg</option>
-          <option>g</option>
-        </select>
-        <button aria-label={`Quitar ${de}, del ticket`} onClick={() => onCambio(0)}>
+        {entrada}
+        <div role="group" aria-label={`Unidad de ${de}`} className="unidad">
+          {[false, true].map((g) => (
+            <button
+              key={String(g)}
+              aria-label={`${g ? 'Gramos' : 'Kilos'} de ${nombre}`}
+              aria-pressed={g === enGramos}
+              // Sin esto, el campo pierde el cursor y aplica el número con la unidad anterior
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => (g === enGramos ? campo.current?.focus() : elegir(g))}
+            >
+              {g ? 'g' : 'kg'}
+            </button>
+          ))}
+        </div>
+        <button className="quitar" aria-label={`Quitar ${de}, del ticket`} onClick={() => onCambio(0)}>
           ×
         </button>
       </div>
-      {!enGramos && cantidad > 0 && cantidad < 1 && <small>{Math.round(cantidad * 1000)} gramos</small>}
-      {enGramos && cantidad >= 1 && (
-        <small>
-          {cantidad} {cantidad === 1 ? 'kilo' : 'kilos'}
+      {dudosa ? (
+        <small className="descuadre">
+          ¿Seguro que son {enGramos ? `${texto.trim()} gramos` : enPalabras(kilos, false)}?{' '}
+          <button className="enlace" onMouseDown={(e) => e.preventDefault()} onClick={() => elegir(!enGramos)}>
+            Son {texto.trim()} {enGramos ? 'kilos' : 'gramos'}
+          </button>
         </small>
+      ) : (
+        kilos > 0 && (enGramos ? kilos >= 1 : kilos < 1) && <small>Son {enPalabras(kilos, !enGramos)}</small>
       )}
     </>
   );

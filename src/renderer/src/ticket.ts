@@ -15,6 +15,10 @@ export type TicketAbierto = { id: string; renglones: RenglonTicket[] };
 
 export const ticketVacio = (): TicketAbierto => ({ id: crypto.randomUUID(), renglones: [] });
 
+const CLAVE = 'peso-en-gramos';
+/** Cada tienda pesa siempre igual: la última unidad elegida sirve para el siguiente producto */
+export const recordarUnidad = (enGramos: boolean) => localStorage.setItem(CLAVE, enGramos ? '1' : '');
+
 /** Lo que se cuenta suma uno cada vez; lo que se pesa entra sin cantidad, para no cobrar un kilo que nadie pesó. */
 export function agregar(t: TicketAbierto, producto: Producto, presentacionId: number): TicketAbierto {
   const p = producto.presentaciones.find((x) => x.id === presentacionId)!;
@@ -26,7 +30,7 @@ export function agregar(t: TicketAbierto, producto: Producto, presentacionId: nu
       ? t.renglones.map((r) => (r.codigo === p.codigo ? { ...r, cantidad: r.cantidad + uno } : r))
       : [
           ...t.renglones,
-          { codigo: p.codigo, nombre: producto.nombre, presentacion: p.nombre, precioVenta: p.precioVenta, cantidad: uno },
+          { codigo: p.codigo, nombre: producto.nombre, presentacion: p.nombre, precioVenta: p.precioVenta, cantidad: uno, enGramos: Boolean(localStorage.getItem(CLAVE)) },
         ],
   };
 }
