@@ -4,6 +4,7 @@ import type { Sesion } from '../../compartido/usuario';
 import { AbrirTurno } from './AbrirTurno';
 import { CerrarTurno } from './CerrarTurno';
 import { Cobro } from './Cobro';
+import { RetirarEfectivo } from './RetirarEfectivo';
 import type { TicketAbierto } from './ticket';
 
 type Props = { sesion: Sesion; ticket: TicketAbierto; setTicket: Dispatch<SetStateAction<TicketAbierto>> };
@@ -11,6 +12,7 @@ type Props = { sesion: Sesion; ticket: TicketAbierto; setTicket: Dispatch<SetSta
 export function Caja({ sesion, ticket, setTicket }: Props) {
   const [turno, setTurno] = useState<Corte | null>();
   const [cerrando, setCerrando] = useState(false);
+  const [retirando, setRetirando] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -45,5 +47,14 @@ export function Caja({ sesion, ticket, setTicket }: Props) {
       </>
     );
   }
-  return <Cobro sesion={sesion} ticket={ticket} setTicket={setTicket} onCerrarTurno={() => setCerrando(true)} />;
+  if (retirando) return <RetirarEfectivo turno={turno} onCambio={setTurno} onVolver={() => setRetirando(false)} />;
+  return (
+    <Cobro
+      sesion={sesion}
+      ticket={ticket}
+      setTicket={setTicket}
+      onRetirar={() => setRetirando(true)}
+      onCerrarTurno={() => setCerrando(true)}
+    />
+  );
 }

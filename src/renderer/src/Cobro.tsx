@@ -14,10 +14,11 @@ type Props = {
   sesion: Sesion;
   ticket: TicketAbierto;
   setTicket: Dispatch<SetStateAction<TicketAbierto>>;
+  onRetirar: () => void;
   onCerrarTurno: () => void;
 };
 
-export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
+export function Cobro({ sesion, ticket, setTicket, onRetirar, onCerrarTurno }: Props) {
   const [metodo, setMetodo] = useState<Metodo>('efectivo');
   const [recibido, setRecibido] = useState('');
   const [codigoNuevo, setCodigoNuevo] = useState<string>();
@@ -145,14 +146,17 @@ export function Cobro({ sesion, ticket, setTicket, onCerrarTurno }: Props) {
     <>
       <div className="encabezado">
         <h1>Caja</h1>
-        <button
-          onClick={() => {
-            if (renglones.length) return setError('Cobra o vacía el ticket antes de cerrar el turno');
-            onCerrarTurno();
-          }}
-        >
-          Cerrar turno
-        </button>
+        <div className="acciones-fila">
+          <button onClick={onRetirar}>Retirar efectivo</button>
+          <button
+            onClick={() => {
+              if (renglones.length) return setError('Cobra o vacía el ticket antes de cerrar el turno');
+              onCerrarTurno();
+            }}
+          >
+            Cerrar turno
+          </button>
+        </div>
       </div>
 
       <div className="caja">

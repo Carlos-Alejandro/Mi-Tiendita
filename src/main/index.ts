@@ -116,6 +116,16 @@ async function iniciar() {
     if (quien().rol !== 'dueno') caja.exigirTurnoPropio(base, quien());
     return caja.cerrarTurno(base, c);
   });
+  atender('caja:retirar', 'sesion', (d) => {
+    const { pinDueno, ...retiro } = z.looseObject({ pinDueno: Pin }).parse(d);
+    caja.exigirTurnoPropio(base, quien());
+    usuarios.exigirPinDeDueno(base, pinDueno);
+    return caja.retirar(base, retiro);
+  });
+  atender('caja:anularRetiro', 'sesion', (id) => {
+    caja.exigirTurnoPropio(base, quien());
+    return caja.anularRetiro(base, id);
+  });
 
   atender('ventas:cobrar', 'sesion', (t) => {
     caja.exigirTurnoPropio(base, quien());

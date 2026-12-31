@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { after, beforeEach, test } from 'node:test';
 import type { Ticket } from '../compartido/caja.ts';
 import { abrirBase, type Base } from './base.ts';
-import { abrirTurno, cerrarTurno, turnoAbierto } from './caja.ts';
+import { abrirTurno, anularRetiro, cerrarTurno, retirar, turnoAbierto } from './caja.ts';
 import { guardar as guardarUsuario } from './usuarios.ts';
 import { MIGRACIONES } from './esquema.ts';
 import { buscar, guardar } from './productos.ts';
@@ -115,6 +115,30 @@ test('cancelar una venta de otro turno descuenta del turno actual', () => {
   cancelar(db, t.id);
   assert.equal(turnoAbierto(db)!.esperado, 6200);
   assert.equal(db.prepare('select esperado from cortes where id = 1').pluck().get(), 53800);
+});
+
+test('un retiro baja el efectivo esperado y anularlo lo regresa', () => {
+  cobrar(db, ticket());
+  assert.equal(retirar(db, { monto: 35000, motivo: ' Repartidor ' }).esperado, 18800);
+  const { retiros } = retirar(db, { monto: 800, motivo: 'Bolsas' });
+  assert.deepEqual(retiros.map((r) => [r.monto, r.motivo, r.anulado]), [[800, 'Bolsas', false], [35000, 'Repartidor', false]]);
+  const turno = anularRetiro(db, retiros[0]!.id);
+  assert.deepEqual([turno.retirado, turno.esperado, turno.retiros[0]!.anulado], [35000, 18800, true]);
+  assert.throws(() => anularRetiro(db, retiros[0]!.id), /ya no se puede anular/);
+  assert.equal(cerrarTurno(db, 18800).esperado, 18800);
+  assert.equal(db.prepare('select esperado from cortes').pluck().get(), 18800);
+});
+
+test('un retiro exige turno, cantidad y motivo, y no cambia un turno cerrado', () => {
+  assert.throws(() => retirar(db, { monto: 0, motivo: 'x' }), /mayor que cero/);
+  assert.throws(() => retirar(db, { monto: 100, motivo: '  ' }), /para qué/);
+  assert.throws(() => retirar(db, { monto: 50001, motivo: 'x' }), /más de lo que debe haber/);
+  const { retiros } = retirar(db, { monto: 50000, motivo: 'Todo' });
+  cerrarTurno(db, 0);
+  assert.throws(() => retirar(db, { monto: 100, motivo: 'x' }), /No hay un turno/);
+  abrirTurno(db, { usuarioId, fondo: 1000 });
+  assert.equal(turnoAbierto(db)!.esperado, 1000);
+  assert.throws(() => anularRetiro(db, retiros[0]!.id), /ya no se puede anular/);
 });
 
 test('sin turno no se cobra, y solo hay un turno a la vez', () => {

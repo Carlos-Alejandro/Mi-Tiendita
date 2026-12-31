@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Corte, CorteCerrado, Metodo } from '../compartido/caja.ts';
+import { DatosRetiro, type Corte, type CorteCerrado, type Metodo, type Retiro } from '../compartido/caja.ts';
 import type { Sesion } from '../compartido/usuario.ts';
 import type { Base } from './base.ts';
 
@@ -24,7 +24,7 @@ export function turnoAbierto(db: Base): Corte | null {
       `select c.id, c.usuario_id as usuarioId, u.nombre as cajero, c.abierto_en as abiertoEn, c.fondo
        from cortes c join usuarios u on u.id = c.usuario_id where c.cerrado_en is null`,
     )
-    .get() as Omit<Corte, 'ventas' | 'esperado'> | undefined;
+    .get() as Omit<Corte, 'ventas' | 'retiros' | 'retirado' | 'esperado'> | undefined;
   if (!c) return null;
 
   const filas = db
@@ -37,7 +37,16 @@ export function turnoAbierto(db: Base): Corte | null {
     .all({ id: c.id }) as { metodo: Metodo; neto: number }[];
   const ventas: Record<Metodo, number> = { efectivo: 0, tarjeta: 0, transferencia: 0 };
   for (const f of filas) ventas[f.metodo] = f.neto;
-  return { ...c, ventas, esperado: c.fondo + ventas.efectivo };
+
+  const retiros = db
+    .prepare(
+      `select id, monto, motivo, creado_en as creadoEn, anulado_en is not null as anulado
+       from retiros where corte_id = ? order by id desc`,
+    )
+    .all(c.id)
+    .map((r) => ({ ...(r as Retiro), anulado: Boolean((r as Retiro).anulado) }));
+  const retirado = retiros.reduce((suma, r) => suma + (r.anulado ? 0 : r.monto), 0);
+  return { ...c, ventas, retiros, retirado, esperado: c.fondo + ventas.efectivo - retirado };
 }
 
 export function abrirTurno(db: Base, entrada: unknown): Corte {
@@ -45,6 +54,29 @@ export function abrirTurno(db: Base, entrada: unknown): Corte {
   return db.transaction(() => {
     if (turnoAbierto(db)) throw new Error('Ya hay un turno abierto');
     db.prepare('insert into cortes (usuario_id, fondo) values (?, ?)').run(d.usuarioId, d.fondo);
+    return turnoAbierto(db)!;
+  })();
+}
+
+export function retirar(db: Base, entrada: unknown): Corte {
+  const d = DatosRetiro.parse(entrada);
+  return db.transaction(() => {
+    const turno = turnoAbierto(db);
+    if (!turno) throw new Error('No hay un turno abierto');
+    if (d.monto > turno.esperado) throw new Error('Es más de lo que debe haber en el cajón; revisa la cantidad');
+    db.prepare('insert into retiros (corte_id, monto, motivo) values (?, ?, ?)').run(turno.id, d.monto, d.motivo);
+    return turnoAbierto(db)!;
+  })();
+}
+
+/** Solo en el turno abierto: el corte de un turno cerrado ya no cambia. */
+export function anularRetiro(db: Base, entrada: unknown): Corte {
+  const id = z.number().int().parse(entrada);
+  return db.transaction(() => {
+    const { changes } = db
+      .prepare("update retiros set anulado_en = datetime('now') where id = ? and corte_id = ? and anulado_en is null")
+      .run(id, turnoDe(db).id);
+    if (!changes) throw new Error('Ese retiro ya no se puede anular');
     return turnoAbierto(db)!;
   })();
 }

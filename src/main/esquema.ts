@@ -113,4 +113,15 @@ create index ventas_cancelada_corte on ventas (cancelada_corte_id);
   `
 alter table usuarios add column rol text not null default 'cajero' check (rol in ('dueno','cajero'));
 `,
+  `
+create table retiros (
+  id         integer primary key,
+  corte_id   integer not null references cortes(id),
+  monto      integer not null check (monto > 0),             -- centavos que salieron del cajón
+  motivo     text not null check (motivo <> ''),
+  creado_en  text not null default (datetime('now')),
+  anulado_en text                                            -- un retiro mal anotado se anula, no se borra
+);
+create index retiros_corte on retiros (corte_id);
+`,
 ];

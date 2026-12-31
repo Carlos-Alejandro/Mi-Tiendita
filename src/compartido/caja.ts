@@ -23,6 +23,14 @@ export type Ticket = z.infer<typeof Ticket>;
 /** Mismo cálculo en la pantalla y al cobrar, para que los totales coincidan */
 export const importe = (precioVenta: number, cantidad: number) => Math.round(precioVenta * cantidad);
 
+export const DatosRetiro = z.object({
+  monto: z.number('Escribe cuánto sale en pesos').int().positive('Escribe una cantidad mayor que cero'),
+  motivo: z.string().trim().min(1, 'Escribe para qué es el dinero').max(200, 'El motivo es demasiado largo'),
+});
+export type DatosRetiro = z.infer<typeof DatosRetiro>;
+
+export type Retiro = { id: number; monto: number; motivo: string; creadoEn: string; anulado: boolean };
+
 export type Corte = {
   id: number;
   usuarioId: number;
@@ -31,6 +39,10 @@ export type Corte = {
   fondo: number;
   /** Ventas del turno menos lo cancelado durante el turno, en centavos */
   ventas: Record<Metodo, number>;
+  /** Del más reciente al más antiguo, incluidos los anulados */
+  retiros: Retiro[];
+  /** Centavos que salieron del cajón, sin los anulados */
+  retirado: number;
   /** Efectivo que debe haber en el cajón */
   esperado: number;
 };

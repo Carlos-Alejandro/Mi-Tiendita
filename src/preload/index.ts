@@ -30,6 +30,8 @@ const api: Api = {
     turno: () => pedir('caja:turno'),
     abrir: (fondo) => pedir('caja:abrir', fondo),
     cerrar: (contado) => pedir('caja:cerrar', contado),
+    retirar: (datos) => pedir('caja:retirar', datos),
+    anularRetiro: (id) => pedir('caja:anularRetiro', id),
   },
   ventas: {
     cobrar: (ticket) => pedir('ventas:cobrar', ticket),

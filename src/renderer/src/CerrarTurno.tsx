@@ -68,6 +68,12 @@ export function CerrarTurno({ onVolver, onCerrado }: { onVolver: () => void; onC
             <dd>{formatoPesos(turno.fondo)}</dd>
             <dt>Ventas en efectivo</dt>
             <dd>{formatoPesos(turno.ventas.efectivo)}</dd>
+            {turno.retirado > 0 && (
+              <>
+                <dt>Retiros</dt>
+                <dd>{formatoPesos(-turno.retirado)}</dd>
+              </>
+            )}
             <dt>Debe haber</dt>
             <dd>{formatoPesos(turno.esperado)}</dd>
             <dt>Contaste</dt>
