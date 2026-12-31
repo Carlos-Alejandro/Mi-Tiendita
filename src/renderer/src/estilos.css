@@ -125,6 +125,15 @@ th { font-size: 0.875rem; color: var(--tenue); }
 .acciones-fila button { padding: 8px 12px; white-space: nowrap; }
 .metodo { text-transform: capitalize; }
 td.fecha { min-width: 126px; }
+.catalogo td { padding-block: 8px; }
+.catalogo td small { margin-top: 0; }
+.catalogo :is(.num, td:last-child) { white-space: nowrap; }
+.catalogo td.descuadre { color: var(--error); font-weight: 600; }
+.catalogo td:last-child { width: 1px; }
+.catalogo .costo, .catalogo .num span { color: var(--tenue); }
+.catalogo .num span { margin-right: 4px; font-size: 0.875rem; text-transform: capitalize; }
+/* Los títulos siguen a la vista al bajar; -24px compensa el margen de main */
+.catalogo thead th { position: sticky; top: -24px; background: #fff; border: 0; box-shadow: inset 0 -1px var(--linea); }
 .ventas td { vertical-align: top; }
 .ventas td:not(:last-child) { padding-top: 21px; padding-bottom: 21px; }
 .ventas .hora { white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -190,4 +199,5 @@ dd { margin: 0; overflow-wrap: anywhere; }
   .caja { grid-template-columns: minmax(0, 1fr) 240px; gap: 18px; }
   .cartel strong { font-size: 2.4rem; }
   .cantidad input { width: 60px; }
+  .catalogo thead th { top: -20px; }
 }

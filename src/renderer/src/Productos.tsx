@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { formatoPesos } from '../../compartido/dinero';
-import { unidadStock, type Producto } from '../../compartido/producto';
+import { unidadDe, unidadStock, type Producto } from '../../compartido/producto';
 import { sinAcentos } from '../../compartido/texto';
 import { AjusteStock } from './AjusteStock';
 import { CampoEscaner } from './CampoEscaner';
@@ -116,14 +116,13 @@ export function Productos() {
       )}
       {!!productos?.length && (
         <>
-          <table>
+          <table className="catalogo">
             <thead>
               <tr>
                 <th>Producto</th>
-                <th>Categoría</th>
                 <th className="num">Stock</th>
                 <th className="num">Costo</th>
-                <th>Precio de venta</th>
+                <th className="num">Precio de venta</th>
                 <th>
                   <span className="oculto">Acciones</span>
                 </th>
@@ -136,19 +135,18 @@ export function Productos() {
                     <button className="enlace" onClick={() => setEdicion({ producto: p })}>
                       {p.nombre}
                     </button>
-                    {p.marca && <small>{p.marca}</small>}
+                    {(p.marca || p.categoria) && <small>{[p.marca, p.categoria].filter(Boolean).join(', ')}</small>}
                     {!p.activo && <small>Desactivado</small>}
-                  </td>
-                  <td>{p.categoria}</td>
-                  <td className="num">
-                    {existencia(p)}
                     {p.stock < 0 && <small className="descuadre">Vendiste más de lo registrado: cuéntalo</small>}
                   </td>
-                  <td className="num">{formatoPesos(p.costo)}</td>
-                  <td>
+                  <td className={p.stock < 0 ? 'num descuadre' : 'num'}>{existencia(p)}</td>
+                  <td className="num costo">{formatoPesos(p.costo)}</td>
+                  <td className="num">
                     {p.presentaciones.map((pr) => (
                       <div key={pr.id}>
-                        {pr.nombre}: {formatoPesos(pr.precioVenta)}
+                        {/* Un solo precio por pieza es lo normal y no necesita aclararse */}
+                        {(p.presentaciones.length > 1 || unidadDe(pr.nombre) === 'kilo') && <span>{pr.nombre}</span>}{' '}
+                        <strong>{formatoPesos(pr.precioVenta)}</strong>
                       </div>
                     ))}
                   </td>
